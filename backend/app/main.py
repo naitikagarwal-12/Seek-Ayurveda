@@ -1,0 +1,47 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
+from app.core.database import db_manager
+from app.core.rate_limit import limiter
+from app.routers import health
+from app.utils.exceptions import register_exception_handlers
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await db_manager.connect()
+    try:
+        yield
+    finally:
+        await db_manager.close()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.state.limiter = limiter
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+register_exception_handlers(app)
+
+app.include_router(health.router)
+
+
+@app.get("/", tags=["System"])
+async def root():
+    return {
+        "success": True,
+        "data": {"service": settings.APP_NAME, "docs": "/docs"},
+        "error": None,
+    }
