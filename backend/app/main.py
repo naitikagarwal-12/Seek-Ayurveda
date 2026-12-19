@@ -6,6 +6,7 @@ from app.core.database import db_manager
 from app.core.rate_limit import limiter
 from app.routers import health
 from app.utils.exceptions import register_exception_handlers
+from app.routers import auth, health
 
 
 @asynccontextmanager
@@ -36,6 +37,7 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(health.router)
+app.include_router(auth.router)
 
 
 @app.get("/", tags=["System"])
