@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & Secrets (NEVER commit real keys)
+.env
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Node / Vite (for your friend's frontend later)
+frontend/node_modules/
+frontend/dist/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
