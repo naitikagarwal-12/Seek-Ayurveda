@@ -1,0 +1,37 @@
+[
+  {
+    "tag": "hot",
+    "condition": {"min_temp_c": 32, "max_humidity_pct": 65},
+    "aggravated_dosha": "Pitta",
+    "favor_tastes": ["sweet", "bitter", "astringent"],
+    "guidance": "Hot dry weather elevates Pitta. Favor cooling, hydrating, lightly spiced dishes (bottle gourd, cucumber, mint, cumin) and avoid heavy fried or very spicy meals."
+  },
+  {
+    "tag": "humid",
+    "condition": {"min_temp_c": 27, "min_humidity_pct": 66},
+    "aggravated_dosha": "Pitta-Kapha",
+    "favor_tastes": ["bitter", "astringent", "mildly pungent"],
+    "guidance": "Warm humid weather slows Agni. Favor light, easy-to-digest meals like moong dal khichdi and avoid heavy dairy or oily foods."
+  },
+  {
+    "tag": "rainy",
+    "condition": {"is_raining": true},
+    "aggravated_dosha": "Vata",
+    "favor_tastes": ["sweet", "sour", "salty", "warm spices"],
+    "guidance": "Monsoon/rainy weather weakens digestion and disturbs Vata. Favor freshly cooked warm soups, ginger, cumin, and black pepper; avoid raw cold salads."
+  },
+  {
+    "tag": "cold",
+    "condition": {"max_temp_c": 18},
+    "aggravated_dosha": "Vata-Kapha",
+    "favor_tastes": ["sweet", "sour", "salty", "pungent"],
+    "guidance": "Cool weather increases digestive strength while aggravating Vata dryness or Kapha heaviness. Favor warm, spiced, cooked dishes with small amounts of ghee and ginger."
+  },
+  {
+    "tag": "mild",
+    "condition": {"default": true},
+    "aggravated_dosha": "Balanced",
+    "favor_tastes": ["balanced six tastes"],
+    "guidance": "Pleasant moderate weather. Align meals primarily with your personal Prakriti (Dosha) and seasonal fresh produce."
+  }
+]

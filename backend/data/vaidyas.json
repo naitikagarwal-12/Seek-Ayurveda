@@ -1,0 +1,152 @@
+[
+  {
+    "external_id": "govt_ayush_nia_jaipur",
+    "name": "National Institute of Ayurveda (NIA) Hospital",
+    "facility_type": "hospital",
+    "qualifications": ["BAMS", "MD (Ayurveda)", "MS (Ayurveda)"],
+    "registration_number": null,
+    "specializations": ["Panchakarma", "Kayachikitsa", "Skin Care", "Joint Care", "Digestive Disorders", "General Ayurveda"],
+    "languages": ["Hindi", "English"],
+    "address": {
+      "line1": "Jorawar Singh Gate, Amer Road",
+      "city": "Jaipur",
+      "state": "Rajasthan",
+      "pincode": "302002"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [75.8344, 26.9355]
+    },
+    "contact": {
+      "phone": null,
+      "website": "https://nia.nic.in",
+      "timings": "Mon-Sat 8:00 AM - 2:00 PM"
+    },
+    "teleconsultation_available": false,
+    "consultation_fee_inr": null,
+    "verified": true,
+    "source": "data_gov_in",
+    "attribution": "Ministry of Ayush Public Directory",
+    "metadata": {}
+  },
+  {
+    "external_id": "govt_ayush_aiia_delhi",
+    "name": "All India Institute of Ayurveda (AIIA)",
+    "facility_type": "hospital",
+    "qualifications": ["BAMS", "MD (Ayurveda)", "MS (Ayurveda)"],
+    "registration_number": null,
+    "specializations": ["Panchakarma", "Kayachikitsa", "Skin Care", "Women's Health", "Pediatric Ayurveda", "General Ayurveda"],
+    "languages": ["Hindi", "English"],
+    "address": {
+      "line1": "Mathura Road, Gautam Puri, Sarita Vihar",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "pincode": "110076"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [77.2950, 28.5320]
+    },
+    "contact": {
+      "phone": null,
+      "website": "https://aiia.gov.in",
+      "timings": "Mon-Sat 9:00 AM - 1:00 PM"
+    },
+    "teleconsultation_available": true,
+    "consultation_fee_inr": null,
+    "verified": true,
+    "source": "data_gov_in",
+    "attribution": "Ministry of Ayush Public Directory",
+    "metadata": {}
+  },
+  {
+    "external_id": "govt_ayush_itra_jamnagar",
+    "name": "Institute of Teaching and Research in Ayurveda (ITRA)",
+    "facility_type": "hospital",
+    "qualifications": ["BAMS", "MD (Ayurveda)", "MS (Ayurveda)"],
+    "registration_number": null,
+    "specializations": ["Panchakarma", "Kayachikitsa", "Digestive Disorders", "Joint Care", "General Ayurveda"],
+    "languages": ["Gujarati", "Hindi", "English"],
+    "address": {
+      "line1": "Chanakya Bhavan, Opp. B-Division Police Station",
+      "city": "Jamnagar",
+      "state": "Gujarat",
+      "pincode": "361008"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [70.0706, 22.4707]
+    },
+    "contact": {
+      "phone": null,
+      "website": "https://itra.ac.in",
+      "timings": "Mon-Sat 8:30 AM - 1:30 PM"
+    },
+    "teleconsultation_available": false,
+    "consultation_fee_inr": null,
+    "verified": true,
+    "source": "data_gov_in",
+    "attribution": "Ministry of Ayush Public Directory",
+    "metadata": {}
+  },
+  {
+    "external_id": "govt_ayush_bhu_varanasi",
+    "name": "Faculty of Ayurveda, IMS-BHU Hospital",
+    "facility_type": "hospital",
+    "qualifications": ["BAMS", "MD (Ayurveda)", "MS (Ayurveda)"],
+    "registration_number": null,
+    "specializations": ["Panchakarma", "Shalya Tantra", "Kayachikitsa", "Skin Care", "General Ayurveda"],
+    "languages": ["Hindi", "English"],
+    "address": {
+      "line1": "Banaras Hindu University Campus, Lanka",
+      "city": "Varanasi",
+      "state": "Uttar Pradesh",
+      "pincode": "221005"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [82.9990, 25.2760]
+    },
+    "contact": {
+      "phone": null,
+      "website": "https://www.bhu.ac.in",
+      "timings": "Mon-Sat 8:00 AM - 2:00 PM"
+    },
+    "teleconsultation_available": false,
+    "consultation_fee_inr": null,
+    "verified": true,
+    "source": "data_gov_in",
+    "attribution": "Public University Hospital Directory",
+    "metadata": {}
+  },
+  {
+    "external_id": "govt_ayush_gac_trivandrum",
+    "name": "Government Ayurveda College Hospital",
+    "facility_type": "hospital",
+    "qualifications": ["BAMS", "MD (Ayurveda)"],
+    "registration_number": null,
+    "specializations": ["Panchakarma", "Joint Care", "Skin Care", "Women's Health", "General Ayurveda"],
+    "languages": ["Malayalam", "English"],
+    "address": {
+      "line1": "MG Road, Pulimoodu",
+      "city": "Thiruvananthapuram",
+      "state": "Kerala",
+      "pincode": "695001"
+    },
+    "location": {
+      "type": "Point",
+      "coordinates": [76.9477, 8.4910]
+    },
+    "contact": {
+      "phone": null,
+      "website": "https://govtayurvedacollegetvm.nic.in",
+      "timings": "Mon-Sat 8:00 AM - 1:00 PM"
+    },
+    "teleconsultation_available": false,
+    "consultation_fee_inr": null,
+    "verified": true,
+    "source": "data_gov_in",
+    "attribution": "Kerala State Ayush Public Directory",
+    "metadata": {}
+  }
+]

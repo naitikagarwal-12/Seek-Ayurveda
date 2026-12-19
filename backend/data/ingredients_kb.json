@@ -1,0 +1,410 @@
+[
+  {
+    "canonical_name": "aconitum ferox",
+    "display_name": "Vatsanabha (Aconitum ferox)",
+    "aliases": ["vatsanabha", "vatsnabh", "mitha zaher", "aconite", "bichhnag"],
+    "category": "ayurvedic_herb",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 45,
+    "reason": "Listed under Schedule E(1) of Drugs Rules 1945; toxic if unpurified and must only be used under qualified medical supervision.",
+    "contraindications": ["pregnancy", "lactation", "children", "heart_condition"],
+    "ayurvedic_properties": {
+      "rasa": ["madhura"],
+      "dosha_effect": "Pacifies Vata and Kapha only after classical Shodhana purification"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "strychnos nux-vomica",
+    "display_name": "Kupilu / Kuchla (Strychnos nux-vomica)",
+    "aliases": ["kupilu", "kuchla", "vishatinduka", "nux vomica"],
+    "category": "ayurvedic_herb",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 45,
+    "reason": "Schedule E(1) regulated substance containing strychnine; requires strict Shodhana purification and medical supervision.",
+    "contraindications": ["pregnancy", "children", "hypertension", "epilepsy"],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "katu"],
+      "dosha_effect": "Strong Vata-Kapha pacifier; aggravates Pitta"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "semecarpus anacardium",
+    "display_name": "Bhallataka (Semecarpus anacardium)",
+    "aliases": ["bhallataka", "bhilawa", "marking nut"],
+    "category": "ayurvedic_herb",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 40,
+    "reason": "Schedule E(1) substance; caustic oil can cause severe skin/mucosal irritation if unpurified.",
+    "contraindications": ["pregnancy", "children", "pitta_disorders", "ulcers"],
+    "ayurvedic_properties": {
+      "rasa": ["katu", "tikta", "kashaya"],
+      "dosha_effect": "Balances Kapha and Vata; strongly increases Pitta"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "datura metel",
+    "display_name": "Dhatura (Datura metel)",
+    "aliases": ["dhatura", "dhathura", "thorn apple", "kanaka"],
+    "category": "ayurvedic_herb",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 45,
+    "reason": "Schedule E(1) anticholinergic plant; unsafe for unsupervised self-medication.",
+    "contraindications": ["pregnancy", "children", "glaucoma", "heart_condition"],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "katu"],
+      "dosha_effect": "Reduces Kapha and Vata"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "parada",
+    "display_name": "Parada / Mercury Compound (Rasa)",
+    "aliases": ["parada", "parad", "shuddha parada", "mercury", "hydrargyrum", "kajjali", "rasasindura"],
+    "category": "mineral_bhasma",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 45,
+    "reason": "Heavy metal preparation regulated under Schedule E(1); must only be taken when properly processed and prescribed by a BAMS physician.",
+    "contraindications": ["pregnancy", "lactation", "children", "kidney_disease"],
+    "ayurvedic_properties": {
+      "rasa": ["shadrasa"],
+      "dosha_effect": "Tridoshaghna in classical Rasashastra when properly processed"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "hartala",
+    "display_name": "Hartala / Orpiment (Arsenic Trisulfide)",
+    "aliases": ["hartala", "haritala", "shuddha hartala", "arsenic trisulfide", "orpiment"],
+    "category": "mineral_bhasma",
+    "risk_level": "medical_supervision_required",
+    "score_penalty": 50,
+    "reason": "Arsenic-based mineral listed under Schedule E(1); carries heavy-metal toxicity risk without strict clinical oversight.",
+    "contraindications": ["pregnancy", "lactation", "children", "liver_disease", "kidney_disease"],
+    "ayurvedic_properties": {
+      "rasa": ["katu", "kashaya"],
+      "dosha_effect": "Balances Kapha and Vata"
+    },
+    "source": "schedule_e1",
+    "source_url": "https://cdsco.gov.in/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "hydroquinone",
+    "display_name": "Hydroquinone",
+    "aliases": ["1,4-benzenediol", "quinol"],
+    "category": "chemical",
+    "risk_level": "harmful",
+    "score_penalty": 40,
+    "reason": "Prohibited in over-the-counter cosmetic skin-lightening products under EU CosIng due to ochronosis and irritation risk.",
+    "contraindications": ["pregnancy", "sensitive_skin"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "triclosan",
+    "display_name": "Triclosan",
+    "aliases": ["5-chloro-2-(2,4-dichlorophenoxy)phenol"],
+    "category": "preservative",
+    "risk_level": "harmful",
+    "score_penalty": 30,
+    "reason": "Restricted antimicrobial preservative flagged for endocrine disruption and antimicrobial resistance concerns.",
+    "contraindications": ["pregnancy"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "dmdm hydantoin",
+    "display_name": "DMDM Hydantoin",
+    "aliases": ["dimethyloldimethyl hydantoin", "glydant"],
+    "category": "preservative",
+    "risk_level": "harmful",
+    "score_penalty": 28,
+    "reason": "Formaldehyde-releasing preservative that can trigger contact dermatitis and scalp irritation.",
+    "contraindications": ["sensitive_skin", "eczema"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "methylparaben",
+    "display_name": "Methylparaben",
+    "aliases": ["methyl paraben", "e218", "methyl 4-hydroxybenzoate", "sodium methylparaben"],
+    "category": "preservative",
+    "risk_level": "caution",
+    "score_penalty": 12,
+    "reason": "Synthetic preservative permitted within EU/BIS limits, but commonly avoided in clean Ayurvedic formulations.",
+    "contraindications": ["sensitive_skin"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "propylparaben",
+    "display_name": "Propylparaben",
+    "aliases": ["propyl paraben", "e216", "propyl 4-hydroxybenzoate", "sodium propylparaben"],
+    "category": "preservative",
+    "risk_level": "caution",
+    "score_penalty": 15,
+    "reason": "Synthetic paraben with stricter concentration caps in EU cosmetics and potential sensitivity concerns.",
+    "contraindications": ["pregnancy", "sensitive_skin"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "sodium lauryl sulfate",
+    "display_name": "Sodium Lauryl Sulfate (SLS)",
+    "aliases": ["sls", "sodium dodecyl sulfate", "sodium laureth sulfate", "sles"],
+    "category": "surfactant",
+    "risk_level": "caution",
+    "score_penalty": 14,
+    "reason": "Harsh foaming surfactant that can strip natural skin/scalp oils and cause dryness or irritation.",
+    "contraindications": ["sensitive_skin", "eczema", "dry_scalp"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "mineral oil",
+    "display_name": "Mineral Oil (Paraffinum Liquidum)",
+    "aliases": ["paraffinum liquidum", "liquid paraffin", "light liquid paraffin", "llp", "petrolatum"],
+    "category": "chemical",
+    "risk_level": "caution",
+    "score_penalty": 15,
+    "reason": "Petroleum-derived occlusive frequently used as a cheap filler in herbal oils; not a traditional plant oil.",
+    "contraindications": ["acne_prone_skin"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "parfum",
+    "display_name": "Synthetic Fragrance / Parfum",
+    "aliases": ["fragrance", "perfume", "artificial fragrance", "sugandhit dravya synthetic"],
+    "category": "chemical",
+    "risk_level": "caution",
+    "score_penalty": 10,
+    "reason": "Undisclosed fragrance blend that can include skin-sensitizing allergens or phthalates.",
+    "contraindications": ["sensitive_skin", "asthma"],
+    "ayurvedic_properties": null,
+    "source": "eu_cosing",
+    "source_url": "https://ec.europa.eu/growth/tools-databases/cosing/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "withania somnifera",
+    "display_name": "Ashwagandha (Withania somnifera)",
+    "aliases": ["ashwagandha", "asgandh", "indian ginseng", "winter cherry"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Well-documented classical Rasayana herb in the Ayurvedic Pharmacopoeia of India.",
+    "contraindications": ["pregnancy", "hyperthyroidism"],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "kashaya", "madhura"],
+      "dosha_effect": "Pacifies Vata and Kapha"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "curcuma longa",
+    "display_name": "Haridra / Turmeric (Curcuma longa)",
+    "aliases": ["haridra", "haldi", "turmeric", "curcumin"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Widely used culinary and classical Ayurvedic anti-inflammatory herb.",
+    "contraindications": ["gallstones"],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "katu"],
+      "dosha_effect": "Tridoshaghna (especially balances Kapha and Pitta)"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "phyllanthus emblica",
+    "display_name": "Amalaki / Amla (Phyllanthus emblica)",
+    "aliases": ["amalaki", "amla", "indian gooseberry", "emblica officinalis"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Classical Rasayana fruit rich in natural antioxidants; safe for general wellness.",
+    "contraindications": [],
+    "ayurvedic_properties": {
+      "rasa": ["amla", "madhura", "tikta", "katu", "kashaya"],
+      "dosha_effect": "Tridoshaghna (especially cools Pitta)"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "azadirachta indica",
+    "display_name": "Nimba / Neem (Azadirachta indica)",
+    "aliases": ["nimba", "neem", "neem leaf", "margosa"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Traditional antimicrobial and skin-supporting Ayurvedic botanical.",
+    "contraindications": ["pregnancy"],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "kashaya"],
+      "dosha_effect": "Pacifies Pitta and Kapha"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "ocimum tenuiflorum",
+    "display_name": "Tulsi (Ocimum tenuiflorum)",
+    "aliases": ["tulsi", "tulasi", "holy basil", "ocimum sanctum"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Safe classical respiratory and adaptogenic herb.",
+    "contraindications": [],
+    "ayurvedic_properties": {
+      "rasa": ["katu", "tikta"],
+      "dosha_effect": "Pacifies Kapha and Vata"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "bacopa monnieri",
+    "display_name": "Brahmi (Bacopa monnieri)",
+    "aliases": ["brahmi", "jalabrahmi", "water hyssop"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Classical Medhya Rasayana herb supporting memory and calm focus.",
+    "contraindications": [],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "kashaya", "madhura"],
+      "dosha_effect": "Balances all three Doshas, especially Pitta and Kapha"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "terminalia chebula",
+    "display_name": "Haritaki (Terminalia chebula)",
+    "aliases": ["haritaki", "harad", "myrobalan", "abhaya"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Core component of Triphala; widely used gentle digestive tonic.",
+    "contraindications": ["pregnancy"],
+    "ayurvedic_properties": {
+      "rasa": ["kashaya", "madhura", "amla", "katu", "tikta"],
+      "dosha_effect": "Tridoshaghna (primarily Vata balancing)"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "aloe barbadensis",
+    "display_name": "Kumari / Aloe Vera (Aloe barbadensis)",
+    "aliases": ["kumari", "ghritakumari", "aloe vera", "aloe vera gel"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Gentle soothing plant widely used in topical and classical internal formulations.",
+    "contraindications": [],
+    "ayurvedic_properties": {
+      "rasa": ["tikta", "madhura"],
+      "dosha_effect": "Cools Pitta and balances Vata-Kapha"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "sesamum indicum",
+    "display_name": "Til Taila / Sesame Oil (Sesamum indicum)",
+    "aliases": ["til taila", "tila taila", "sesame oil", "gingelly oil"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Authentic classical Ayurvedic base oil for Abhyanga and medicated Tailas.",
+    "contraindications": ["sesame_allergy"],
+    "ayurvedic_properties": {
+      "rasa": ["madhura", "kashaya", "tikta"],
+      "dosha_effect": "Best natural Vata pacifier"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  },
+  {
+    "canonical_name": "zingiber officinale",
+    "display_name": "Shunthi / Ginger (Zingiber officinale)",
+    "aliases": ["shunthi", "sunthi", "adrak", "dry ginger", "ginger extract"],
+    "category": "ayurvedic_herb",
+    "risk_level": "safe",
+    "score_penalty": 0,
+    "reason": "Classical digestive and respiratory spice recognized in the Ayurvedic Pharmacopoeia.",
+    "contraindications": ["severe_acidity"],
+    "ayurvedic_properties": {
+      "rasa": ["katu"],
+      "dosha_effect": "Pacifies Vata and Kapha"
+    },
+    "source": "imppat",
+    "source_url": "https://cb.imsc.res.in/imppat/",
+    "verified": true,
+    "metadata": {}
+  }
+]

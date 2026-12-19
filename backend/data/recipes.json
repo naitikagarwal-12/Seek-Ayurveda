@@ -1,0 +1,276 @@
+[
+  {
+    "slug": "moong-dal-khichdi",
+    "title": "Simple Moong Dal Khichdi",
+    "meal_type": ["lunch", "dinner"],
+    "prep_minutes": 10,
+    "cook_minutes": 20,
+    "dietary_tags": ["vegetarian", "gluten_free", "sattvic"],
+    "dosha_suitability": ["Vata", "Pitta", "Kapha"],
+    "ideal_weather": ["hot", "humid", "cold", "rainy", "mild"],
+    "core_ingredients": ["moong dal", "rice", "ghee", "cumin", "turmeric", "ginger"],
+    "optional_ingredients": ["bottle gourd", "carrot", "coriander leaves", "asafoetida"],
+    "ingredient_quantities": [
+      {"item": "moong dal", "quantity": "0.5 cup"},
+      {"item": "rice", "quantity": "0.5 cup"},
+      {"item": "ghee", "quantity": "1 tbsp"},
+      {"item": "cumin", "quantity": "1 tsp"},
+      {"item": "turmeric", "quantity": "0.5 tsp"},
+      {"item": "ginger", "quantity": "1 tsp grated"}
+    ],
+    "steps": [
+      "Rinse moong dal and rice together and soak for 15 minutes.",
+      "Warm ghee in a pressure cooker, crackle cumin seeds, and saute grated ginger and turmeric.",
+      "Add drained dal, rice, optional chopped veggies, rock salt, and 4 cups water.",
+      "Pressure cook for 3 whistles until soft and porridgy; garnish with coriander leaves."
+    ],
+    "ayurvedic_benefits": "Classic tridoshic Sattvic meal that resets Agni without feeling heavy.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "lauki-jeera-soup",
+    "title": "Cooling Lauki (Bottle Gourd) & Cumin Soup",
+    "meal_type": ["lunch", "dinner"],
+    "prep_minutes": 10,
+    "cook_minutes": 15,
+    "dietary_tags": ["vegetarian", "gluten_free", "sattvic"],
+    "dosha_suitability": ["Pitta", "Kapha"],
+    "ideal_weather": ["hot", "humid", "mild"],
+    "core_ingredients": ["bottle gourd", "cumin", "ghee", "coriander leaves", "black pepper"],
+    "optional_ingredients": ["mint", "ginger", "rock salt"],
+    "ingredient_quantities": [
+      {"item": "bottle gourd", "quantity": "2 cups peeled and cubed"},
+      {"item": "ghee", "quantity": "1 tsp"},
+      {"item": "cumin", "quantity": "0.5 tsp"},
+      {"item": "black pepper", "quantity": "0.25 tsp"}
+    ],
+    "steps": [
+      "Warm ghee, temper cumin seeds, and add cubed bottle gourd with 2 cups water.",
+      "Simmer 12 minutes until completely tender.",
+      "Blend smooth, season with rock salt and a pinch of black pepper, and top with fresh coriander."
+    ],
+    "ayurvedic_benefits": "Hydrating and naturally cooling, ideal for calming excess Pitta heat in summer.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "ginger-turmeric-rasam",
+    "title": "Warming Ginger & Black Pepper Rasam",
+    "meal_type": ["lunch", "dinner"],
+    "prep_minutes": 10,
+    "cook_minutes": 15,
+    "dietary_tags": ["vegetarian", "vegan", "gluten_free"],
+    "dosha_suitability": ["Vata", "Kapha"],
+    "ideal_weather": ["cold", "rainy"],
+    "core_ingredients": ["tomato", "ginger", "black pepper", "cumin", "turmeric", "curry leaves"],
+    "optional_ingredients": ["garlic", "mustard seeds", "coriander leaves", "tamarind"],
+    "ingredient_quantities": [
+      {"item": "tomato", "quantity": "2 medium chopped"},
+      {"item": "ginger", "quantity": "1 tbsp crushed"},
+      {"item": "black pepper", "quantity": "1 tsp crushed"},
+      {"item": "cumin", "quantity": "1 tsp crushed"},
+      {"item": "turmeric", "quantity": "0.5 tsp"}
+    ],
+    "steps": [
+      "Boil chopped tomatoes with 2.5 cups water, turmeric, and salt until soft.",
+      "Crush ginger, cumin, and black pepper coarsely and stir into the simmering broth.",
+      "Temper curry leaves and mustard seeds in 1 tsp oil or ghee, pour over rasam, and serve warm."
+    ],
+    "ayurvedic_benefits": "Kindles sluggish monsoon or winter Agni and clears Kapha congestion.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "methi-moong-cheela",
+    "title": "Fenugreek (Methi) & Moong Dal Cheela",
+    "meal_type": ["breakfast", "snack"],
+    "prep_minutes": 15,
+    "cook_minutes": 15,
+    "dietary_tags": ["vegetarian", "gluten_free", "high_protein"],
+    "dosha_suitability": ["Kapha", "Pitta"],
+    "ideal_weather": ["cold", "rainy", "mild"],
+    "core_ingredients": ["moong dal", "fenugreek leaves", "ginger", "cumin", "turmeric"],
+    "optional_ingredients": ["green chili", "coriander leaves", "ghee"],
+    "ingredient_quantities": [
+      {"item": "moong dal", "quantity": "1 cup soaked"},
+      {"item": "fenugreek leaves", "quantity": "0.5 cup finely chopped"},
+      {"item": "ginger", "quantity": "1 tsp"},
+      {"item": "cumin", "quantity": "0.5 tsp"}
+    ],
+    "steps": [
+      "Grind soaked moong dal with ginger, cumin, turmeric, and little water into a smooth batter.",
+      "Fold in finely chopped fenugreek leaves and salt.",
+      "Spread thin on a lightly greased tawa and cook both sides until crisp and golden."
+    ],
+    "ayurvedic_benefits": "Light, astringent-bitter profile from methi helps balance Kapha sluggishness.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "spiced-oats-dalia",
+    "title": "Warm Cinnamon & Cardamom Oats Porridge",
+    "meal_type": ["breakfast"],
+    "prep_minutes": 5,
+    "cook_minutes": 10,
+    "dietary_tags": ["vegetarian", "sattvic"],
+    "dosha_suitability": ["Vata", "Pitta"],
+    "ideal_weather": ["cold", "mild"],
+    "core_ingredients": ["oats", "milk", "cardamom", "cinnamon", "almonds"],
+    "optional_ingredients": ["jaggery", "dates", "ghee"],
+    "ingredient_quantities": [
+      {"item": "oats", "quantity": "0.5 cup"},
+      {"item": "milk", "quantity": "1.5 cups"},
+      {"item": "cardamom", "quantity": "2 pods crushed"},
+      {"item": "cinnamon", "quantity": "1 pinch"}
+    ],
+    "steps": [
+      "Simmer oats with milk and 0.5 cup water over medium-low heat for 8 minutes.",
+      "Stir in crushed cardamom, cinnamon, and soaked peeled almonds.",
+      "Sweeten lightly with jaggery off the heat and serve warm."
+    ],
+    "ayurvedic_benefits": "Grounding, moist, and nourishing breakfast ideal for dry Vata mornings.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "palak-toor-dal",
+    "title": "Light Palak (Spinach) & Yellow Dal",
+    "meal_type": ["lunch", "dinner"],
+    "prep_minutes": 10,
+    "cook_minutes": 20,
+    "dietary_tags": ["vegetarian", "gluten_free", "high_protein"],
+    "dosha_suitability": ["Pitta", "Kapha"],
+    "ideal_weather": ["mild", "cold", "hot"],
+    "core_ingredients": ["spinach", "toor dal", "cumin", "turmeric", "ghee"],
+    "optional_ingredients": ["tomato", "ginger", "asafoetida"],
+    "ingredient_quantities": [
+      {"item": "toor dal", "quantity": "0.75 cup"},
+      {"item": "spinach", "quantity": "2 cups chopped"},
+      {"item": "ghee", "quantity": "1 tbsp"},
+      {"item": "cumin", "quantity": "1 tsp"}
+    ],
+    "steps": [
+      "Pressure cook washed toor dal with turmeric and 2.5 cups water for 3 whistles.",
+      "Saute cumin and optional asafoetida in ghee, then wilt chopped spinach for 3 minutes.",
+      "Combine cooked dal with spinach, adjust water and salt, and simmer 5 minutes."
+    ],
+    "ayurvedic_benefits": "Iron-rich leafy greens paired with digestive cumin keep dal light and balanced.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "jeera-ajwain-rice",
+    "title": "Digestive Jeera & Ajwain Steamed Rice",
+    "meal_type": ["lunch"],
+    "prep_minutes": 5,
+    "cook_minutes": 15,
+    "dietary_tags": ["vegetarian", "gluten_free", "sattvic"],
+    "dosha_suitability": ["Vata", "Pitta"],
+    "ideal_weather": ["hot", "humid", "rainy", "mild"],
+    "core_ingredients": ["rice", "cumin", "carom seeds", "ghee"],
+    "optional_ingredients": ["coriander leaves", "bay leaf"],
+    "ingredient_quantities": [
+      {"item": "rice", "quantity": "1 cup"},
+      {"item": "ghee", "quantity": "1 tbsp"},
+      {"item": "cumin", "quantity": "1 tsp"},
+      {"item": "carom seeds", "quantity": "0.25 tsp"}
+    ],
+    "steps": [
+      "Wash rice thoroughly and soak for 15 minutes.",
+      "Temper cumin and carom seeds in warm ghee for 30 seconds.",
+      "Add drained rice, 2 cups water, and rock salt; cover and cook until fluffy."
+    ],
+    "ayurvedic_benefits": "Ajwain and cumin prevent bloating while keeping meals easy to digest.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "cucumber-mint-buttermilk",
+    "title": "Spiced Cucumber & Mint Chaas (Buttermilk)",
+    "meal_type": ["lunch", "snack"],
+    "prep_minutes": 5,
+    "cook_minutes": 0,
+    "dietary_tags": ["vegetarian", "gluten_free"],
+    "dosha_suitability": ["Pitta", "Kapha"],
+    "ideal_weather": ["hot", "humid"],
+    "core_ingredients": ["curd", "cucumber", "mint", "cumin", "coriander leaves"],
+    "optional_ingredients": ["rock salt", "ginger"],
+    "ingredient_quantities": [
+      {"item": "curd", "quantity": "0.5 cup fresh"},
+      {"item": "cucumber", "quantity": "0.5 cup finely grated"},
+      {"item": "mint", "quantity": "6 leaves chopped"},
+      {"item": "cumin", "quantity": "0.5 tsp roasted powder"}
+    ],
+    "steps": [
+      "Whisk fresh curd with 1.5 cups cool water until thin and frothy.",
+      "Stir in finely grated cucumber, chopped mint, roasted cumin powder, and rock salt.",
+      "Serve fresh at midday (avoid late at night)."
+    ],
+    "ayurvedic_benefits": "Diluted spiced Takra (buttermilk) cools summer heat and supports midday digestion.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "sattvic-mixed-veg-stew",
+    "title": "Coconut & Curry Leaf Sattvic Vegetable Stew",
+    "meal_type": ["lunch", "dinner"],
+    "prep_minutes": 12,
+    "cook_minutes": 18,
+    "dietary_tags": ["vegetarian", "vegan", "gluten_free", "sattvic"],
+    "dosha_suitability": ["Vata", "Pitta"],
+    "ideal_weather": ["hot", "mild", "cold"],
+    "core_ingredients": ["carrot", "potato", "beans", "coconut milk", "ginger", "curry leaves"],
+    "optional_ingredients": ["green peas", "black pepper", "cardamom"],
+    "ingredient_quantities": [
+      {"item": "carrot", "quantity": "1 diced"},
+      {"item": "potato", "quantity": "1 diced"},
+      {"item": "beans", "quantity": "0.5 cup chopped"},
+      {"item": "coconut milk", "quantity": "1 cup"}
+    ],
+    "steps": [
+      "Saute ginger and curry leaves in 1 tsp coconut oil, then add diced vegetables and 1 cup water.",
+      "Simmer covered until vegetables are fork-tender.",
+      "Lower flame, stir in coconut milk and salt, warm gently for 2 minutes without boiling hard."
+    ],
+    "ayurvedic_benefits": "Mildly spiced, creamy stew that soothes both Vata dryness and Pitta acidity.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  },
+  {
+    "slug": "roasted-makhana-turmeric",
+    "title": "Turmeric & Cumin Roasted Makhana (Fox Nuts)",
+    "meal_type": ["snack"],
+    "prep_minutes": 2,
+    "cook_minutes": 8,
+    "dietary_tags": ["vegetarian", "gluten_free", "sattvic"],
+    "dosha_suitability": ["Vata", "Pitta", "Kapha"],
+    "ideal_weather": ["hot", "humid", "cold", "rainy", "mild"],
+    "core_ingredients": ["makhana", "ghee", "turmeric", "cumin", "black pepper"],
+    "optional_ingredients": ["rock salt"],
+    "ingredient_quantities": [
+      {"item": "makhana", "quantity": "2 cups"},
+      {"item": "ghee", "quantity": "1 tsp"},
+      {"item": "turmeric", "quantity": "0.25 tsp"},
+      {"item": "cumin", "quantity": "0.5 tsp powder"}
+    ],
+    "steps": [
+      "Dry-roast makhana on low flame for 5-6 minutes until crunchy.",
+      "Add ghee, turmeric, cumin powder, black pepper, and rock salt.",
+      "Toss evenly for 1 minute and cool slightly before serving."
+    ],
+    "ayurvedic_benefits": "Light, crunchy tridoshic snack that satisfies afternoon hunger without heavy oil.",
+    "image_url": null,
+    "source": "seekayurveda_curated",
+    "metadata": {}
+  }
+]

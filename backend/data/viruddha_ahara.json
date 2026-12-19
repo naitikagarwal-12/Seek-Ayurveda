@@ -1,0 +1,51 @@
+[
+  {
+    "id": "milk_citrus",
+    "group_a": ["milk", "paneer", "cream"],
+    "group_b": ["lemon", "orange", "lime", "tamarind", "sour fruit", "pineapple", "amla"],
+    "severity": "high",
+    "reason": "Combining milk with sour citrus curdles dairy and is classified as Samyoga Viruddha (incompatible combination) in Ayurveda."
+  },
+  {
+    "id": "milk_fish",
+    "group_a": ["milk", "curd"],
+    "group_b": ["fish", "seafood", "prawns"],
+    "severity": "high",
+    "reason": "Milk (cooling) and fish (heating) have opposing Virya (potency) and are a classic Viruddha Ahara pair."
+  },
+  {
+    "id": "milk_salt",
+    "group_a": ["milk"],
+    "group_b": ["salt", "rock salt", "pickle"],
+    "severity": "medium",
+    "reason": "Salty foods paired directly with milk are traditionally discouraged in classical Ayurvedic dietetics."
+  },
+  {
+    "id": "milk_banana",
+    "group_a": ["milk"],
+    "group_b": ["banana"],
+    "severity": "medium",
+    "reason": "Milk and banana together are heavy to digest and may increase Kapha and Ama; best eaten separately."
+  },
+  {
+    "id": "milk_radish",
+    "group_a": ["milk"],
+    "group_b": ["radish", "mooli", "garlic"],
+    "severity": "high",
+    "reason": "Pungent roots like radish paired with milk are classically listed under Viruddha Ahara."
+  },
+  {
+    "id": "heated_honey",
+    "group_a": ["honey"],
+    "group_b": ["hot_cooking", "boiling", "baking"],
+    "severity": "high",
+    "reason": "Ayurveda strictly advises against heating or cooking honey (Samskara Viruddha); stir in only after food cools to warm."
+  },
+  {
+    "id": "curd_night",
+    "group_a": ["curd", "yogurt"],
+    "group_b": ["dinner"],
+    "severity": "medium",
+    "reason": "Heavy curd at night can aggravate Kapha and mucus congestion; prefer thin spiced buttermilk at lunch."
+  }
+]
