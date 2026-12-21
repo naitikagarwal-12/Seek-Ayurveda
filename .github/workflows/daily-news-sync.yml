@@ -1,0 +1,30 @@
+name: Daily Info Hub Sync
+
+on:
+  schedule:
+    - cron: "30 20 * * *"  # 2:00 AM IST daily
+  workflow_dispatch:       # Allows manual one-click run from GitHub Actions tab
+
+jobs:
+  sync-info-hub:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake Render API via /health
+        run: |
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "${{ secrets.API_BASE_URL }}/health" || echo "000")
+            echo "Health check attempt $i -> HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "API did not wake up in time."
+          exit 1
+
+      - name: Trigger Info Hub Sync
+        run: |
+          curl --fail-with-body -X POST \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            --max-time 120 \
+            "${{ secrets.API_BASE_URL }}/api/v1/info-hub/sync?max_papers=5&max_pib=5"

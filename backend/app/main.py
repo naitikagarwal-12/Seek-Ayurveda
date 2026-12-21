@@ -4,9 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import db_manager
 from app.core.rate_limit import limiter
-from app.routers import health
+from app.routers import auth, health, info_hub, vaidyas
 from app.utils.exceptions import register_exception_handlers
-from app.routers import auth, health
 
 
 @asynccontextmanager
@@ -38,7 +37,8 @@ register_exception_handlers(app)
 
 app.include_router(health.router)
 app.include_router(auth.router)
-
+app.include_router(vaidyas.router)
+app.include_router(info_hub.router)
 
 @app.get("/", tags=["System"])
 async def root():
@@ -47,3 +47,8 @@ async def root():
         "data": {"service": settings.APP_NAME, "docs": "/docs"},
         "error": None,
     }
+
+
+@app.head("/", include_in_schema=False)
+async def root_head():
+    return None
