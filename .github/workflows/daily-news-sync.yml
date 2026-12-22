@@ -2,29 +2,68 @@ name: Daily Info Hub Sync
 
 on:
   schedule:
-    - cron: "30 20 * * *"  # 2:00 AM IST daily
-  workflow_dispatch:       # Allows manual one-click run from GitHub Actions tab
+    - cron: "30 1 * * *" # 07:00 AM IST daily
+  workflow_dispatch:
 
 jobs:
   sync-info-hub:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
+
     steps:
-      - name: Wake Render API via /health
+      - name: Validate secrets and wake Render server
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          for i in 1 2 3 4 5; do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "${{ secrets.API_BASE_URL }}/health" || echo "000")
-            echo "Health check attempt $i -> HTTP $STATUS"
-            if [ "$STATUS" = "200" ]; then
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "ERROR: API_BASE_URL or CRON_SECRET is empty in GitHub Repository Secrets."
+            exit 1
+          fi
+
+          BASE_URL="$(echo "$API_BASE_URL" | xargs)"
+          BASE_URL="${BASE_URL%/}"
+
+          if [[ "$BASE_URL" != https://* ]]; then
+            echo "ERROR: API_BASE_URL must start with https:// (check for quotes or missing scheme)."
+            exit 1
+          fi
+
+          for i in 1 2 3 4; do
+            HTTP_CODE=$(curl -sS -o health_out.txt -w "%{http_code}" --max-time 60 "${BASE_URL}/health" 2> curl_err.txt || true)
+            echo "Health check attempt ${i} -> HTTP ${HTTP_CODE}"
+            if [ "$HTTP_CODE" = "200" ]; then
+              cat health_out.txt
+              echo ""
               exit 0
+            fi
+            if [ -s curl_err.txt ]; then
+              echo "curl error: $(cat curl_err.txt)"
             fi
             sleep 15
           done
-          echo "API did not wake up in time."
+
+          echo "ERROR: API did not wake up in time."
           exit 1
 
       - name: Trigger Info Hub Sync
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl --fail-with-body -X POST \
-            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
-            --max-time 120 \
-            "${{ secrets.API_BASE_URL }}/api/v1/info-hub/sync?max_papers=5&max_pib=5"
+          BASE_URL="$(echo "$API_BASE_URL" | xargs)"
+          BASE_URL="${BASE_URL%/}"
+
+          HTTP_CODE=$(curl -sS -o sync_response.json -w "%{http_code}" --max-time 180 \
+            -X POST "${BASE_URL}/api/v1/info-hub/sync" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
+            -H "Content-Type: application/json")
+
+          echo "Sync HTTP Status: ${HTTP_CODE}"
+          cat sync_response.json
+          echo ""
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "ERROR: Sync failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
