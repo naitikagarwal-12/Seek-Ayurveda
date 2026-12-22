@@ -46,8 +46,8 @@ Send JWT on protected (and optional-auth) routes:
 * `GET /api/v1/scanner/history?page=1&limit=10` — [JWT] Paginated past scored Ayurvedic scans for the logged-in user.
 
 ### Ayush Pantry (`/api/v1/pantry`)
-* `POST /api/v1/pantry/detect` — [Optional JWT] `multipart/form-data` (`file`: 1 fridge photo) → `{ detected_ingredients, image_url }`.
-* `POST /api/v1/pantry/recipes` — [Optional JWT] Body: `{ ingredients, lat, lng, city, dosha, meal_type, save_log, metadata }` → live weather snapshot, `ritucharya_tag`, `viruddha_warnings`, DB `matched_recipes`, and optional `ai_generated_recipe`.
+* `POST /api/v1/pantry/detect` — [Optional JWT] `multipart/form-data` (`file`: 1 fridge photo) → `{ detected_ingredients, detailed_items, unidentifiable_containers, image_url, confidence }`.
+* `POST /api/v1/pantry/recipes` — [Optional JWT] Body: `{ ingredients, lat, lng, city, dosha, meal_type, max_recipes=5, save_log, metadata }` → live weather snapshot, `ritucharya_tag`, `viruddha_warnings`, `total_recipes`, and priority-ranked `matched_recipes` (`priority_rank`, `priority_score`, `health_score`, `dosha_match_score`, `weather_ritucharya_score`, `matched_ingredients`, `missing_ingredients`, `missing_count`, `ranking_reason`).
 * `GET /api/v1/pantry/bookmarks?page=1&limit=10` — [JWT] Saved pantry logs/recipes.
 * `PATCH /api/v1/pantry/bookmarks/{log_id}` — [JWT] Toggle `is_bookmarked`.
 

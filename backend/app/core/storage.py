@@ -1,5 +1,5 @@
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 from urllib.parse import urlparse
 import cloudinary
@@ -10,6 +10,8 @@ from app.core.config import settings
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024  # 8 MB
 MAX_IMAGE_DIM = 1600
+MAX_CROP_SOURCE_DIM = 2400
+MAX_CROP_DIM = 1280
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP", "MPO"}
 BLUR_VARIANCE_THRESHOLD = 18.0
 
@@ -23,6 +25,7 @@ class ProcessedImage:
     height: int
     sharpness_score: float
     is_blurry: bool
+    zoom_crops: list[tuple[str, bytes]] = field(default_factory=list)
 
 
 def _ensure_cloudinary_configured() -> bool:
@@ -59,7 +62,41 @@ def _compute_sharpness(img: Image.Image) -> float:
     return round(float(ImageStat.Stat(edges).var[0]), 2)
 
 
-def _process_image_bytes(raw_bytes: bytes) -> ProcessedImage:
+def _build_zoom_crops(rgb: Image.Image) -> list[tuple[str, bytes]]:
+    """Generates overlapping high-res shelf/quadrant crops so small jars, boxes, and spices stay readable."""
+    w, h = rgb.size
+    if max(w, h) < 900:
+        return []
+
+    source = rgb.copy()
+    source.thumbnail((MAX_CROP_SOURCE_DIM, MAX_CROP_SOURCE_DIM), Image.Resampling.LANCZOS)
+    sw, sh = source.size
+
+    if sh >= sw:
+        regions = [
+            ("top_section", (0, 0, sw, int(sh * 0.42))),
+            ("middle_section", (0, int(sh * 0.29), sw, int(sh * 0.71))),
+            ("bottom_section", (0, int(sh * 0.58), sw, sh)),
+        ]
+    else:
+        regions = [
+            ("top_left", (0, 0, int(sw * 0.56), int(sh * 0.56))),
+            ("top_right", (int(sw * 0.44), 0, sw, int(sh * 0.56))),
+            ("bottom_left", (0, int(sh * 0.44), int(sw * 0.56), sh)),
+            ("bottom_right", (int(sw * 0.44), int(sh * 0.44), sw, sh)),
+        ]
+
+    crops: list[tuple[str, bytes]] = []
+    for label, box in regions:
+        cropped = source.crop(box)
+        cropped.thumbnail((MAX_CROP_DIM, MAX_CROP_DIM), Image.Resampling.LANCZOS)
+        buf = BytesIO()
+        cropped.save(buf, format="WEBP", quality=85, method=4)
+        crops.append((label, buf.getvalue()))
+    return crops
+
+
+def _process_image_bytes(raw_bytes: bytes, include_zoom_crops: bool = False) -> ProcessedImage:
     if not raw_bytes:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image file is empty.")
     if len(raw_bytes) > MAX_IMAGE_BYTES:
@@ -77,19 +114,24 @@ def _process_image_bytes(raw_bytes: bytes) -> ProcessedImage:
                 )
             img = ImageOps.exif_transpose(img)
             rgb = img.convert("RGB")
-            rgb.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM), Image.Resampling.LANCZOS)
 
-            sharpness = _compute_sharpness(rgb)
-            width, height = rgb.size
+            zoom_crops = _build_zoom_crops(rgb) if include_zoom_crops else []
+
+            overview = rgb.copy()
+            overview.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM), Image.Resampling.LANCZOS)
+
+            sharpness = _compute_sharpness(overview)
+            width, height = overview.size
 
             out = BytesIO()
-            rgb.save(out, format="WEBP", quality=82, method=4)
+            overview.save(out, format="WEBP", quality=82, method=4)
             return ProcessedImage(
                 webp_bytes=out.getvalue(),
                 width=width,
                 height=height,
                 sharpness_score=sharpness,
                 is_blurry=sharpness < BLUR_VARIANCE_THRESHOLD,
+                zoom_crops=zoom_crops,
             )
     except HTTPException:
         raise
@@ -100,9 +142,12 @@ def _process_image_bytes(raw_bytes: bytes) -> ProcessedImage:
         )
 
 
-async def process_upload_image(upload: UploadFile) -> ProcessedImage:
+async def process_upload_image(
+    upload: UploadFile,
+    include_zoom_crops: bool = False,
+) -> ProcessedImage:
     raw_bytes = await upload.read()
-    return await asyncio.to_thread(_process_image_bytes, raw_bytes)
+    return await asyncio.to_thread(_process_image_bytes, raw_bytes, include_zoom_crops)
 
 
 def _upload_sync(webp_bytes: bytes, folder: str) -> str | None:

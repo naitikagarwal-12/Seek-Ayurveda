@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import db_manager
 from app.core.rate_limit import limiter
-from app.routers import auth, health, info_hub,scanner, vaidyas
+from app.routers import auth, ayursaathi, health, info_hub, pantry, scanner, vaidyas
 from app.utils.exceptions import register_exception_handlers
 
 
@@ -40,6 +40,8 @@ app.include_router(auth.router)
 app.include_router(vaidyas.router)
 app.include_router(info_hub.router)
 app.include_router(scanner.router)
+app.include_router(pantry.router)
+app.include_router(ayursaathi.router)
 
 @app.get("/", tags=["System"])
 async def root():

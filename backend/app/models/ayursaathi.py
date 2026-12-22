@@ -3,40 +3,39 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
-class RecentScanBrief(BaseModel):
+class RecentScanSummary(BaseModel):
+    scan_id: str
     product_name: str
-    safety_score: int
-    safety_grade: str
+    brand_name: str | None = None
+    safety_score: int | None = None
+    safety_grade: str | None = None
     created_at: datetime
 
 
-class BotpressContextResponse(BaseModel):
+class AyurSaathiContextResponse(BaseModel):
     user_id: str
     full_name: str
-    primary_dosha: str | None = None
-    secondary_dosha: str | None = None
-    allergies: list[str] = Field(default_factory=list)
-    conditions: list[str] = Field(default_factory=list)
-    dietary_preference: str = "vegetarian"
-    is_pregnant: bool = False
-    recent_scans: list[RecentScanBrief] = Field(default_factory=list)
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    dosha_profile: dict[str, Any] | None = None
+    health_profile: dict[str, Any] = Field(default_factory=dict)
+    default_location: dict[str, Any] | None = None
+    recent_scans: list[RecentScanSummary] = Field(default_factory=list)
+    schema_version: int = 1
 
 
 class BookmarkCreateRequest(BaseModel):
-    question: str = Field(..., min_length=3, max_length=500)
-    bot_answer: str = Field(..., min_length=3, max_length=4000)
-    cited_texts: list[str] = Field(default_factory=list)
-    tags: list[str] = Field(default_factory=list)
+    question: str = Field(..., min_length=2, max_length=600)
+    answer: str = Field(..., min_length=2, max_length=4000)
+    topic: str | None = Field(default=None, max_length=100)
+    source_citations: list[str] = Field(default_factory=list, max_length=10)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class BookmarkResponse(BaseModel):
+class AyurSaathiBookmarkResponse(BaseModel):
     id: str
     question: str
-    bot_answer: str
-    cited_texts: list[str] = Field(default_factory=list)
-    tags: list[str] = Field(default_factory=list)
+    answer: str
+    topic: str | None = None
+    source_citations: list[str] = Field(default_factory=list)
     schema_version: int = 1
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
