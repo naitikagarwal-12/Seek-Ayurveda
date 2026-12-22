@@ -2,12 +2,13 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-ArticleType = Literal["research_paper", "govt_news"]
+ArticleType = Literal["daily_news", "research_paper", "govt_news"]
 EvidenceLevel = Literal[
     "human_clinical_trial",
     "systematic_review",
     "animal_or_lab_study",
     "official_policy",
+    "verified_news",
 ]
 
 
@@ -32,6 +33,7 @@ class ResearchArticleCard(BaseModel):
 
 class SyncResultResponse(BaseModel):
     papers_fetched: int
+    daily_news_fetched: int = 0
     pib_items_fetched: int
     newly_inserted: int
     skipped_existing: int

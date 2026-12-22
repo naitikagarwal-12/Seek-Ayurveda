@@ -9,7 +9,11 @@ from app.core.rate_limit import limiter
 from app.models.common import APIResponse, MetaInfo, PaginatedData
 from app.models.info_hub import ArticleType, EvidenceLevel, ResearchArticleCard, SyncResultResponse
 from app.services.info_hub.europe_pmc import fetch_ayurveda_papers
-from app.services.info_hub.openalex_pib import enrich_with_openalex, fetch_pib_ayush_news
+from app.services.info_hub.openalex_pib import (
+    enrich_with_openalex,
+    fetch_daily_health_news,
+    fetch_pib_ayush_news,
+)
 from app.services.info_hub.summarizer import summarize_article
 
 router = APIRouter(prefix="/api/v1/info-hub", tags=["Information Hub"])
@@ -88,6 +92,7 @@ async def list_articles(
 async def sync_info_hub(
     x_cron_secret: str | None = Header(default=None, alias="X-Cron-Secret"),
     max_papers: int = Query(default=5, ge=0, le=10),
+    max_news: int = Query(default=5, ge=0, le=10),
     max_pib: int = Query(default=5, ge=0, le=10),
     db: AsyncDatabase = Depends(get_db),
 ):
@@ -99,6 +104,7 @@ async def sync_info_hub(
 
     errors: list[str] = []
     papers: list[dict] = []
+    daily_news: list[dict] = []
     pib_items: list[dict] = []
 
     if max_papers > 0:
@@ -107,13 +113,19 @@ async def sync_info_hub(
         except Exception as exc:
             errors.append(f"Europe PMC fetch failed: {type(exc).__name__}")
 
+    if max_news > 0:
+        try:
+            daily_news = await fetch_daily_health_news(limit=max_news)
+        except Exception as exc:
+            errors.append(f"Daily news fetch failed: {type(exc).__name__}")
+
     if max_pib > 0:
         try:
             pib_items = await fetch_pib_ayush_news(limit=max_pib)
         except Exception as exc:
-            errors.append(f"PIB RSS fetch failed: {type(exc).__name__}")
+            errors.append(f"Govt/PIB fetch failed: {type(exc).__name__}")
 
-    candidates = papers + pib_items
+    candidates = papers + daily_news + pib_items
     existing_ids = set()
     if candidates:
         ext_ids = [c["external_id"] for c in candidates]
@@ -173,6 +185,7 @@ async def sync_info_hub(
     return APIResponse(
         data=SyncResultResponse(
             papers_fetched=len(papers),
+            daily_news_fetched=len(daily_news),
             pib_items_fetched=len(pib_items),
             newly_inserted=newly_inserted,
             skipped_existing=skipped_existing,
