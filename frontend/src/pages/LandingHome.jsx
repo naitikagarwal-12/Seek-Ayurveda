@@ -78,12 +78,16 @@ export default function LandingHome() {
           );
         }
 
-        // Hero on-load gentle entrance (always legible from frame 0)
-        const heroTl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'transform' } });
+        // Hero on-load Apple "hello"-style cursive writing reveal (clears clipPath when complete)
+        const heroTl = gsap.timeline({ defaults: { ease: 'power2.inOut', clearProps: 'transform,clipPath' } });
         heroTl
-          .from('.hero-title', { y: 20, duration: 0.65 })
-          .from('.hero-subtitle', { y: 14, duration: 0.5 }, '-=0.4')
-          .from('.hero-actions', { y: 12, duration: 0.45 }, '-=0.32');
+          .fromTo(
+            '.hero-title',
+            { clipPath: 'inset(-18% 100% -18% -4%)', y: 8 },
+            { clipPath: 'inset(-18% -6% -18% -4%)', y: 0, duration: 1.55, ease: 'power2.inOut' }
+          )
+          .from('.hero-subtitle', { y: 14, duration: 0.55, ease: 'power3.out' }, '-=0.55')
+          .from('.hero-actions', { y: 12, duration: 0.45, ease: 'power3.out' }, '-=0.35');
 
         // Hero scrubbed depth parallax (keeps text visible while drifting gently)
         gsap.to('.hero-bg-layer', {
@@ -301,7 +305,7 @@ export default function LandingHome() {
       />
 
       {/* 2. NEAR-FULL-VIEWPORT ATMOSPHERIC HERO */}
-      <section className="hero-section relative min-h-[82vh] sm:min-h-[85vh] lg:min-h-[88vh] w-full flex flex-col sm:flex-row sm:items-center justify-center overflow-hidden bg-[#102A21]">
+      <section className="hero-section relative min-h-[84svh] sm:min-h-[85vh] lg:min-h-[88vh] w-full flex flex-col sm:flex-row sm:items-center justify-center overflow-hidden bg-[#102A21]">
         {/* Scrubbed depth parallax background wrapper */}
         <div className="hero-bg-layer absolute inset-0 w-full h-full will-change-transform">
           <img
@@ -319,14 +323,14 @@ export default function LandingHome() {
           className="absolute inset-0 z-[12] pointer-events-none"
           style={{
             background:
-              'radial-gradient(ellipse at center, rgba(20, 62, 47, 0.24) 0%, rgba(14, 44, 34, 0.48) 72%, rgba(11, 34, 26, 0.64) 100%)',
+              'radial-gradient(ellipse at center, rgba(20, 62, 47, 0.28) 0%, rgba(14, 44, 34, 0.52) 72%, rgba(11, 34, 26, 0.72) 100%)',
           }}
         />
 
         {/* Soft multi-stop bottom dissolve seamlessly fading Hero into exact page surface */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-28 sm:h-36 lg:h-44 z-[13] pointer-events-none"
+          className="absolute inset-x-0 bottom-0 h-24 sm:h-36 lg:h-44 z-[13] pointer-events-none"
           style={{
             background:
               'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--color-surface) 24%, transparent) 38%, color-mix(in srgb, var(--color-surface) 72%, transparent) 74%, var(--color-surface) 100%)',
@@ -334,13 +338,18 @@ export default function LandingHome() {
         />
 
         {/* Centered Editorial Hierarchy with CTAs cleanly above the bottom fade zone */}
-        <div className="hero-foreground relative z-20 flex-1 sm:flex-initial w-full max-w-4xl mx-auto px-5 sm:px-8 lg:px-12 pt-28 pb-14 sm:pt-32 sm:pb-16 lg:pb-20 text-center flex flex-col items-center justify-between sm:justify-center gap-6 lg:gap-8 will-change-transform">
-          <div className="flex-1 sm:flex-initial flex flex-col items-center justify-center gap-5 sm:gap-6">
-            <h1 className="hero-title font-headline text-4xl sm:text-5xl lg:text-7xl leading-[1.04] tracking-[-0.025em] font-medium text-[#FBF6D8] text-balance">
+        <div className="hero-foreground relative z-20 flex-1 sm:flex-initial w-full max-w-4xl mx-auto px-4 sm:px-8 lg:px-12 pt-24 pb-12 sm:pt-32 sm:pb-16 lg:pb-20 text-center flex flex-col items-center justify-between sm:justify-center gap-6 lg:gap-8 will-change-transform">
+          <div className="flex-1 sm:flex-initial flex flex-col items-center justify-center gap-3.5 sm:gap-5 px-1">
+            <h1 className="hero-title font-script font-normal text-[34px] min-[390px]:text-[40px] sm:text-[52px] lg:text-[66px] leading-[1.35] tracking-normal text-[#FBF6D8] px-2 pt-2 drop-shadow-[0_4px_24px_rgba(0,0,0,0.3)]">
               SeekAyurveda
             </h1>
 
-            <p className="hero-subtitle font-body text-base sm:text-lg lg:text-xl leading-[1.6] text-[#DCE8E2] max-w-2xl text-pretty">
+            <span
+              aria-hidden="true"
+              className="w-10 h-px bg-[#6EE7B7]/65 sm:hidden"
+            />
+
+            <p className="hero-subtitle font-headline font-normal italic text-[16px] min-[390px]:text-[17px] sm:text-[20px] lg:text-[22px] leading-[1.55] tracking-[0.005em] text-[#EAF3EE]/95 max-w-[310px] sm:max-w-2xl text-pretty">
               Audit Ayurvedic formulations for purity, align daily meals with your Prakriti and
               season, and connect with verified Vaidyas—grounded in clinical evidence.
             </p>
@@ -372,7 +381,7 @@ export default function LandingHome() {
       {/* 4. HOW IT WORKS (Scroll-Linked SVG Timeline Draw) */}
       <section className="relative z-20 bg-surface border-y border-outline">
         <div className="bg-surface-subtle/60">
-        <div className="max-w-[1140px] w-full mx-auto px-5 sm:px-8 py-16 sm:py-20 flex flex-col gap-12">
+        <div className="max-w-[1140px] w-full mx-auto px-5 sm:px-8 py-12 sm:py-20 flex flex-col gap-8 sm:gap-12">
           <div className="flex flex-col gap-2 max-w-lg">
             <span className="font-mono text-mono-sm uppercase tracking-[0.18em] text-primary">
               How It Works
@@ -424,13 +433,16 @@ export default function LandingHome() {
             </svg>
 
             {WORKFLOW_STEPS.map((step) => (
-              <div key={step.num} className="workflow-step relative flex flex-col gap-3 md:pt-8">
+              <div
+                key={step.num}
+                className="workflow-step relative flex flex-col gap-2 sm:gap-3 p-4 rounded-2xl bg-surface-card/75 border border-outline/80 md:p-0 md:pt-8 md:rounded-none md:bg-transparent md:border-0"
+              >
                 <span
                   aria-hidden="true"
-                  className="workflow-dot absolute -left-[27px] md:left-0 top-[2px] md:top-[1px] w-3 h-3 rounded-full bg-primary ring-4 ring-surface-subtle"
+                  className="workflow-dot absolute -left-[27px] md:left-0 top-5 md:top-[1px] w-3 h-3 rounded-full bg-primary ring-4 ring-surface-subtle"
                 />
                 <span className="font-mono text-mono-sm text-secondary">{step.num}</span>
-                <h3 className="font-title text-title-lg text-on-surface">{step.title}</h3>
+                <h3 className="font-title text-[17px] sm:text-title-lg text-on-surface">{step.title}</h3>
                 <p className="font-body text-body-sm text-on-surface-muted leading-relaxed">
                   {step.desc}
                 </p>
@@ -442,23 +454,23 @@ export default function LandingHome() {
       </section>
 
       {/* 5. EDITORIAL MISSION / AYURVEDA-MEETS-SCIENCE SPLIT REVEAL */}
-      <section className="mission-band relative z-20 bg-surface max-w-[1140px] w-full mx-auto px-5 sm:px-8 pt-16 sm:pt-24 pb-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          <div className="mission-left lg:col-span-6 flex flex-col gap-4">
+      <section className="mission-band relative z-20 bg-surface max-w-[1140px] w-full mx-auto px-5 sm:px-8 pt-12 sm:pt-24 pb-6 sm:pb-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
+          <div className="mission-left lg:col-span-6 flex flex-col gap-3.5 sm:gap-4">
             <span className="font-mono text-mono-sm uppercase tracking-[0.18em] text-primary">
               Ayurveda Meets Evidence
             </span>
-            <h2 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface text-balance leading-[1.12]">
+            <h2 className="font-headline text-[26px] sm:text-headline-lg text-on-surface text-balance leading-[1.15]">
               Classical rigor paired with modern ingredient transparency.
             </h2>
-            <p className="font-body text-body-md text-on-surface-muted leading-relaxed max-w-lg">
+            <p className="font-body text-[14.5px] sm:text-body-md text-on-surface-muted leading-relaxed max-w-lg">
               Every formulation score is calculated deterministically in Python against curated
               Schedule E(1), EU CosIng, and IMPPAT datasets—never guessed by an unchecked prompt.
             </p>
           </div>
 
           <div className="mission-right lg:col-span-6">
-            <div className="mission-parallax rounded-2xl border border-outline bg-surface-card p-7 sm:p-8 flex flex-col gap-5 will-change-transform">
+            <div className="mission-parallax rounded-2xl border border-outline bg-surface-card p-5 sm:p-8 flex flex-col gap-4 sm:gap-5 will-change-transform">
               <div className="flex items-center gap-3">
                 <span className="w-10 h-10 rounded-lg bg-safe-tint text-safe flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
@@ -489,8 +501,8 @@ export default function LandingHome() {
       </section>
 
       {/* 6. FINAL CTA & FOOTER LEAD-IN */}
-      <section className="relative z-20 bg-surface max-w-[1140px] w-full mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="cta-band rounded-2xl border border-outline bg-surface-card p-6 sm:p-10 md:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <section className="relative z-20 bg-surface max-w-[1140px] w-full mx-auto px-5 sm:px-8 py-10 sm:py-20">
+        <div className="cta-band rounded-2xl border border-outline bg-surface-card p-5 sm:p-10 md:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 sm:gap-6">
           <div className="flex flex-col gap-2 max-w-xl">
             <span className="font-mono text-mono-sm uppercase tracking-[0.18em] text-primary">
               Classical Wisdom &bull; Clinical Discipline

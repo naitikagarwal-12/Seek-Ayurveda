@@ -82,7 +82,7 @@ export default function AdminLayout() {
                 </svg>
               </span>
               <div className="min-w-0 leading-tight">
-                <span className="font-headline text-[17px] font-semibold block truncate">
+                <span className="font-script font-normal text-[17px] leading-none pt-1.5 block truncate">
                   Seek<span className="text-[#6EE7B7]">Ayurveda</span>
                 </span>
                 <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#B7CEC3]">
@@ -156,8 +156,8 @@ export default function AdminLayout() {
         >
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <span className="font-headline text-lg font-semibold">
-                Seek<span className="text-[#6EE7B7]">Ayurveda</span> Admin
+              <span className="font-script font-normal text-[18px] leading-none pt-1.5">
+                Seek<span className="text-[#6EE7B7]">Ayurveda</span>
               </span>
               <button
                 type="button"

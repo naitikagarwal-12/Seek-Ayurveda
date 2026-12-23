@@ -75,7 +75,7 @@ export default function SiteFooter() {
                 </svg>
               </span>
               <span
-                className={`font-headline text-[22px] font-semibold tracking-tight ${
+                className={`font-script font-normal text-[22px] leading-none pt-2 ${
                   isDark ? 'text-[#FBF6D8]' : 'text-[#12201B]'
                 }`}
               >

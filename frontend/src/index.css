@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Self-hosted Rosa Wagner's Borel cursive wordmark font */
+@font-face {
+  font-family: 'Borel';
+  src: url('/fonts/Borel-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Ensure Borel's contextual cursive joins & ligatures are always active */
+.font-script {
+  font-family: 'Borel', cursive;
+  font-feature-settings: "liga" 1, "calt" 1;
+  font-variant-ligatures: contextual common-ligatures;
+}
+
 @layer base {
   :root {
     --color-surface: #F3F6F3;
@@ -132,6 +148,86 @@
     border-color: rgba(110, 231, 183, 0.48);
   }
 
+  /* Locked dark-mode emerald glass theme for the AyurSaathi AI button across both modes */
+  .fab-glass-ayursaathi {
+    background: rgba(18, 68, 50, 0.72);
+    color: #ECFDF5;
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    border: 1px solid rgba(110, 231, 183, 0.32);
+    box-shadow:
+      0 12px 32px -8px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(167, 243, 208, 0.22);
+  }
+
+  .fab-glass-ayursaathi:hover {
+    background: rgba(22, 84, 61, 0.85);
+    border-color: rgba(110, 231, 183, 0.48);
+  }
+
+  /* Travelling dual-tone emerald/gold/ivory border beam clearly visible on hover */
+  .fab-ayursaathi-wrap {
+    position: relative;
+    display: inline-flex;
+    border-radius: 9999px;
+    padding: 2.5px;
+    overflow: hidden;
+    transition: box-shadow 260ms ease-out, transform 200ms ease-out;
+  }
+
+  .fab-ayursaathi-wrap:hover,
+  .fab-ayursaathi-wrap:focus-within {
+    box-shadow:
+      0 0 20px -2px rgba(52, 211, 153, 0.55),
+      0 0 12px -2px rgba(251, 191, 36, 0.38);
+  }
+
+  .fab-ayursaathi-wrap::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 260%;
+    aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%) rotate(0deg);
+    background: conic-gradient(
+      from 0deg,
+      rgba(16, 185, 129, 0.18) 0deg,
+      #34D399 45deg,
+      #ECFDF5 75deg,
+      #FBBF24 105deg,
+      rgba(16, 185, 129, 0.18) 150deg,
+      rgba(16, 185, 129, 0.18) 180deg,
+      #34D399 225deg,
+      #ECFDF5 255deg,
+      #FBBF24 285deg,
+      rgba(16, 185, 129, 0.18) 330deg,
+      rgba(16, 185, 129, 0.18) 360deg
+    );
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .fab-ayursaathi-wrap:hover::before,
+  .fab-ayursaathi-wrap:focus-within::before {
+    opacity: 1;
+    animation: borderBeamSpin 1.8s linear infinite;
+  }
+
+  .fab-ayursaathi-wrap > button {
+    position: relative;
+    z-index: 1;
+    transition: background-color 200ms ease-out, border-color 200ms ease-out;
+  }
+
+  .fab-ayursaathi-wrap:hover > button,
+  .fab-ayursaathi-wrap:focus-within > button {
+    border-color: transparent;
+    background: rgba(16, 62, 46, 0.94);
+  }
+
   /* Subtle glassy container for the Auth form */
   .auth-glass {
     background: rgba(255, 255, 255, 0.52);
@@ -247,6 +343,15 @@
   }
 }
 
+@keyframes borderBeamSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
@@ -283,7 +388,9 @@
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after,
-  .loader-ring-spin {
+  .loader-ring-spin,
+  .fab-ayursaathi-wrap:hover::before,
+  .fab-ayursaathi-wrap:focus-within::before {
     animation: none !important;
   }
   html {

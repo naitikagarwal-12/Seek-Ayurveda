@@ -139,8 +139,11 @@ export default function AuthBrandPanel() {
               />
             </svg>
           </div>
-          <h2 className="auth-panel-head font-headline text-[38px] xl:text-[42px] leading-[1.1] tracking-[-0.02em] font-medium text-[#FBF6D8]">
-            Welcome to SeekAyurveda
+          <h2 className="auth-panel-head font-headline text-[28px] xl:text-[32px] leading-[1.15] tracking-[-0.015em] font-medium text-[#FBF6D8] flex flex-col items-center">
+            <span>Welcome to</span>
+            <span className="font-script font-normal text-[36px] xl:text-[42px] leading-[1.35] text-[#FBF6D8] mt-1">
+              Seek<span className="text-[#6EE7B7]">Ayurveda</span>
+            </span>
           </h2>
           <p className="auth-panel-head font-body text-[15px] leading-relaxed text-[#CFE0D8] max-w-sm">
             Ancient Ayurvedic wisdom, engineered for modern wellness.

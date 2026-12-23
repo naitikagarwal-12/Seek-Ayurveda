@@ -196,7 +196,7 @@ export default function AuthPage({ initialMode = 'login' }) {
 
           {/* Mobile brand mark (desktop shows Welcome panel) */}
           <Link to="/" className="lg:hidden flex items-center gap-2">
-            <span className="font-headline text-[18px] font-semibold text-on-surface">
+            <span className="font-script font-normal text-[19px] leading-none pt-2 text-on-surface">
               Seek<span className="text-primary">Ayurveda</span>
             </span>
           </Link>

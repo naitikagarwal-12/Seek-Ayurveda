@@ -92,7 +92,7 @@ export default {
         body: ['"Inter"', 'system-ui', 'sans-serif'],
         label: ['"Inter"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        script: ['"Allura"', 'Georgia', 'serif'],
+        script: ['"Borel"', 'cursive'],
       },
       fontSize: {
         'display-lg': ['48px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '500' }],

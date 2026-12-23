@@ -254,7 +254,7 @@ export default function NotFoundPage() {
         <footer className="border-t border-white/10 bg-black/15 px-5 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <Link
             to="/"
-            className="font-headline text-sm font-semibold tracking-tight text-[#FBF6D8]"
+            className="font-script font-normal text-[16px] leading-none pt-1.5 text-[#FBF6D8]"
           >
             Seek<span className="text-[#6EE7B7]">Ayurveda</span>
           </Link>

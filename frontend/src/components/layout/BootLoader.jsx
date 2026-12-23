@@ -80,7 +80,7 @@ export default function BootLoader({ onComplete }) {
 
       {/* Brief calm transition text */}
       <div className="flex flex-col items-center gap-1 text-center">
-        <span className="font-headline text-[22px] font-medium tracking-tight text-on-surface">
+        <span className="font-script font-normal text-[24px] leading-none pt-2 text-on-surface">
           Seek<span className="text-primary">Ayurveda</span>
         </span>
         <p className="font-mono text-[12px] text-on-surface-muted transition-opacity duration-200">
