@@ -168,25 +168,27 @@ export default function AyurSaathiDock() {
         </aside>
       )}
 
-      {/* Minimal Glassmorphic AI Chatbot Trigger (matched height & theme to Support button) */}
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-label={open ? 'Close AyurSaathi AI' : 'Open AyurSaathi AI'}
-        className="group fab-glass-green rounded-full w-12 h-12 sm:w-auto sm:h-[52px] sm:px-5 inline-flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-      >
-        <span className="relative flex items-center justify-center">
-          {open ? (
-            <X className="w-5 h-5" strokeWidth={1.9} />
-          ) : (
-            <Sparkles className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" strokeWidth={1.9} />
-          )}
-        </span>
-        <span className="hidden sm:inline font-label text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap">
-          AyurSaathi
-        </span>
-      </button>
+      {/* Minimal Glassmorphic AI Chatbot Trigger with travelling emerald-gold hover border beam */}
+      <span className="fab-ayursaathi-wrap transition-transform duration-200 hover:-translate-y-0.5 hover:scale-[1.03]">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={open ? 'Close AyurSaathi AI' : 'Open AyurSaathi AI'}
+          className="group fab-glass-ayursaathi rounded-full w-12 h-12 sm:w-auto sm:h-[52px] sm:px-5 inline-flex items-center justify-center gap-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          <span className="relative flex items-center justify-center">
+            {open ? (
+              <X className="w-5 h-5" strokeWidth={1.9} />
+            ) : (
+              <Sparkles className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" strokeWidth={1.9} />
+            )}
+          </span>
+          <span className="hidden sm:inline font-label text-[13.5px] font-medium tracking-[-0.01em] whitespace-nowrap">
+            AyurSaathi
+          </span>
+        </button>
+      </span>
     </div>
   );
 }

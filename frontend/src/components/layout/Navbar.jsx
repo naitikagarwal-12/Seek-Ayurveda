@@ -104,8 +104,8 @@ export default function Navbar() {
               </svg>
             </span>
             <span
-              className={`font-headline font-semibold tracking-tight transition-all duration-500 ${
-                scrolled ? 'text-[16px]' : 'text-[18px]'
+              className={`font-script font-normal leading-none tracking-normal pt-2 transition-all duration-500 ${
+                scrolled ? 'text-[15.5px] sm:text-[17px]' : 'text-[18px] sm:text-[20px]'
               } ${overDarkHero ? 'text-[#FBF6D8]' : 'text-on-surface'}`}
             >
               Seek
@@ -126,7 +126,7 @@ export default function Navbar() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-full font-label whitespace-nowrap transition-all duration-200 ${
+                  `rounded-full font-label whitespace-nowrap will-change-transform transition-[background-color,color,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
                     scrolled
                       ? 'px-2 lg:px-2.5 py-1 text-[12px] lg:text-[12.5px]'
                       : 'px-2.5 lg:px-3 py-1.5 text-[12.5px] lg:text-[13px]'
@@ -136,8 +136,8 @@ export default function Navbar() {
                         ? 'bg-white/15 text-[#FBF6D8] font-medium'
                         : 'bg-surface-subtle text-primary font-semibold'
                       : overDarkHero
-                        ? 'text-[#E3ECE8]/85 hover:text-white hover:bg-white/10'
-                        : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle'
+                        ? 'text-[#E3ECE8]/85 hover:text-white hover:bg-white/12'
+                        : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle/90'
                   }`
                 }
               >
@@ -152,11 +152,11 @@ export default function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className={`inline-flex items-center justify-center rounded-full outline-none transition-all duration-200 ${
+              className={`inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/10 text-[#FBF6D8] hover:bg-white/18'
+                  ? 'bg-white/10 text-[#FBF6D8] hover:bg-white/20'
                   : 'bg-surface-card/70 text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle'
               }`}
             >
@@ -165,12 +165,12 @@ export default function Navbar() {
 
             <Link
               to={isAuthenticated ? '/profile' : '/auth'}
-              className={`hidden sm:inline-flex items-center gap-2 rounded-full font-label font-medium whitespace-nowrap transition-all duration-200 ${
+              className={`hidden sm:inline-flex items-center gap-2 rounded-full font-label font-medium whitespace-nowrap will-change-transform transition-[background-color,color,opacity,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
                 scrolled ? 'px-3 py-1 text-[12.5px]' : 'px-4 py-1.5 text-[13px]'
               } ${
                 overDarkHero
                   ? 'bg-[#FBF6D8] text-[#143B2E] hover:bg-white'
-                  : 'bg-primary text-on-primary hover:opacity-90'
+                  : 'bg-primary text-on-primary hover:opacity-92'
               }`}
             >
               {isAuthenticated ? (
@@ -200,12 +200,12 @@ export default function Navbar() {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className={`md:hidden inline-flex items-center justify-center rounded-full outline-none transition-colors ${
+              className={`md:hidden inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/10 text-[#FBF6D8]'
-                  : 'bg-surface-card/70 text-on-surface'
+                  ? 'bg-white/10 text-[#FBF6D8] hover:bg-white/20'
+                  : 'bg-surface-card/70 text-on-surface hover:bg-surface-subtle'
               }`}
             >
               <Menu className="w-4 h-4" />

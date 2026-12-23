@@ -48,21 +48,23 @@ export default function AppLayout({ children }) {
       {/* Global delicate outer-corner floral climber accent */}
       <FloralBorderFrame />
 
-      <div className="min-h-screen flex flex-col relative z-20">
+      <div className="min-h-screen flex flex-col relative">
         <Navbar />
 
         <main
           ref={mainRef}
           className={
             isFullBleedHome
-              ? 'flex-1 w-full'
-              : 'flex-1 max-w-[1140px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-16 sm:pb-24'
+              ? 'flex-1 w-full relative z-20'
+              : 'flex-1 max-w-[1140px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-16 sm:pb-24 relative z-20'
           }
         >
           {children}
         </main>
 
-        <SiteFooter />
+        <div className="relative z-20">
+          <SiteFooter />
+        </div>
       </div>
 
       {/* Circular Glassmorphic Customer Support Button (bottom-left, matched height to AyurSaathi) */}

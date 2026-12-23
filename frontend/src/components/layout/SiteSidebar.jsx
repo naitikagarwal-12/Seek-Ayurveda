@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Sun, Moon, X, ArrowUpRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import StarFieldCanvas from '../three/StarFieldCanvas';
 
 const PRIMARY_LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -18,16 +19,41 @@ const SECONDARY_LINKS = [
 ];
 
 /**
- * Minimal, editorial mobile/tablet navigation drawer.
- * Flat surface aligned directly to the active theme with calm typographic
- * hierarchy, hairline rules, and zero decorative clutter.
+ * Reusable hover layer rendering the exact SiteFooter gradient & drifting
+ * StarFieldCanvas animation strictly inside the hovered sidebar row.
+ */
+function FooterHoverBackdrop({ active, isDark }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        active ? 'opacity-100' : 'opacity-0'
+      }`}
+      style={{
+        background: isDark
+          ? 'linear-gradient(110deg, #0D1F18 0%, #081712 58%, #040D0A 100%)'
+          : 'linear-gradient(110deg, #DCE7E0 0%, #BBD0C2 55%, #96B5A2 100%)',
+      }}
+    >
+      {active && <StarFieldCanvas variant={isDark ? 'dark' : 'light'} />}
+    </span>
+  );
+}
+
+/**
+ * Minimal, editorial mobile/tablet navigation drawer with footer-matched
+ * starfield hover rows and subtle modular slide animations.
  */
 export default function SiteSidebar({ open, onClose }) {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, isDark, toggleTheme } = useTheme();
   const { isAuthenticated, user, doshaLabel } = useAuth();
+  const [hoveredKey, setHoveredKey] = useState(null);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setHoveredKey(null);
+      return undefined;
+    }
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
@@ -40,7 +66,7 @@ export default function SiteSidebar({ open, onClose }) {
   return (
     <div
       aria-hidden={!open}
-      className={`md:hidden fixed inset-0 z-50 transition-opacity duration-300 ${
+      className={`md:hidden fixed inset-0 z-[60] transition-opacity duration-300 ${
         open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
     >
@@ -64,7 +90,7 @@ export default function SiteSidebar({ open, onClose }) {
             <Link
               to="/"
               onClick={onClose}
-              className="font-headline text-[19px] font-semibold tracking-tight text-on-surface"
+              className="font-script font-normal text-[19px] leading-none pt-2 text-on-surface"
             >
               Seek<span className="text-primary">Ayurveda</span>
             </Link>
@@ -78,67 +104,106 @@ export default function SiteSidebar({ open, onClose }) {
             </button>
           </div>
 
-          {/* Primary Links */}
-          <nav aria-label="Primary Mobile Navigation" className="px-6 py-6 flex flex-col gap-1">
-            {PRIMARY_LINKS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `py-2.5 flex items-center justify-between font-headline text-[21px] leading-snug tracking-[-0.01em] transition-colors ${
-                    isActive
-                      ? 'text-primary font-medium'
-                      : 'text-on-surface/85 hover:text-on-surface'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span>{item.label}</span>
-                    {isActive && (
+          {/* Primary Links with Modular Footer-Animated Hover */}
+          <nav aria-label="Primary Mobile Navigation" className="py-4 flex flex-col">
+            {PRIMARY_LINKS.map((item) => {
+              const isHovered = hoveredKey === item.to;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={onClose}
+                  onMouseEnter={() => setHoveredKey(item.to)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  onFocus={() => setHoveredKey(item.to)}
+                  onBlur={() => setHoveredKey(null)}
+                  className={({ isActive }) =>
+                    `group relative overflow-hidden px-6 py-3 flex items-center justify-between font-headline text-[21px] leading-snug tracking-[-0.01em] transition-colors duration-300 ${
+                      isActive
+                        ? 'text-primary font-medium'
+                        : 'text-on-surface/85 hover:text-[#12201B] dark:hover:text-[#FBF6D8]'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <FooterHoverBackdrop active={isHovered} isDark={isDark} />
                       <span
                         aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"
+                        className="absolute left-0 inset-y-1.5 w-[2.5px] rounded-r-full bg-primary origin-center scale-y-0 group-hover:scale-y-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] z-10"
                       />
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
+                      <span className="relative z-10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1.5">
+                        {item.label}
+                      </span>
+                      <span className="relative z-10 flex items-center gap-1.5">
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full bg-primary transition-opacity duration-200 group-hover:opacity-0"
+                          />
+                        )}
+                        <ArrowUpRight className="w-4 h-4 text-[#14533B] dark:text-[#6EE7B7] opacity-0 -translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" />
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
 
           {/* Hairline Divider */}
           <div className="mx-6 h-px bg-outline dark:bg-white/10" />
 
-          {/* Secondary Links */}
-          <nav aria-label="Secondary Mobile Navigation" className="px-6 py-5 flex flex-col gap-0.5">
-            {SECONDARY_LINKS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={onClose}
-                className={({ isActive }) =>
-                  `py-2 font-label text-[13.5px] transition-colors ${
-                    isActive
-                      ? 'text-primary font-medium'
-                      : 'text-on-surface-muted hover:text-on-surface'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
+          {/* Secondary Links with Modular Footer-Animated Hover */}
+          <nav aria-label="Secondary Mobile Navigation" className="py-3 flex flex-col">
+            {SECONDARY_LINKS.map((item) => {
+              const isHovered = hoveredKey === item.to;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={onClose}
+                  onMouseEnter={() => setHoveredKey(item.to)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  onFocus={() => setHoveredKey(item.to)}
+                  onBlur={() => setHoveredKey(null)}
+                  className={({ isActive }) =>
+                    `group relative overflow-hidden px-6 py-2.5 flex items-center justify-between font-label text-[13.5px] transition-colors duration-300 ${
+                      isActive
+                        ? 'text-primary font-medium'
+                        : 'text-on-surface-muted hover:text-[#12201B] dark:hover:text-[#FBF6D8]'
+                    }`
+                  }
+                >
+                  <FooterHoverBackdrop active={isHovered} isDark={isDark} />
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 inset-y-1.5 w-[2px] rounded-r-full bg-primary origin-center scale-y-0 group-hover:scale-y-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] z-10"
+                  />
+                  <span className="relative z-10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1.5">
+                    {item.label}
+                  </span>
+                  <ArrowUpRight className="relative z-10 w-3.5 h-3.5 text-[#14533B] dark:text-[#6EE7B7] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" />
+                </NavLink>
+              );
+            })}
 
             {isAdmin && (
               <NavLink
                 to="/admin"
                 onClick={onClose}
-                className="py-2 inline-flex items-center gap-1 font-label text-[13.5px] text-primary hover:underline"
+                onMouseEnter={() => setHoveredKey('/admin')}
+                onMouseLeave={() => setHoveredKey(null)}
+                onFocus={() => setHoveredKey('/admin')}
+                onBlur={() => setHoveredKey(null)}
+                className="group relative overflow-hidden px-6 py-2.5 flex items-center justify-between font-label text-[13.5px] text-primary hover:text-[#12201B] dark:hover:text-[#FBF6D8] transition-colors duration-300"
               >
-                <span>Admin Console</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <FooterHoverBackdrop active={hoveredKey === '/admin'} isDark={isDark} />
+                <span className="relative z-10 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1.5">
+                  Admin Console
+                </span>
+                <ArrowUpRight className="relative z-10 w-3.5 h-3.5" />
               </NavLink>
             )}
           </nav>
