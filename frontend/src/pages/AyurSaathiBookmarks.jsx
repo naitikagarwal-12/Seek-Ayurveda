@@ -27,9 +27,9 @@ export default function AyurSaathiBookmarks() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     question: '',
-    bot_answer: '',
-    cited_texts: '',
-    tags: '',
+    answer: '',
+    source_citations: '',
+    topic: '',
   });
 
   const loadBookmarks = useCallback(async () => {
@@ -71,23 +71,20 @@ export default function AyurSaathiBookmarks() {
 
   const handleSaveBookmark = async (e) => {
     e.preventDefault();
-    if (!form.question.trim() || !form.bot_answer.trim()) return;
+    if (!form.question.trim() || !form.answer.trim()) return;
     setSaving(true);
     try {
       await ayursaathiApi.saveBookmark({
         question: form.question.trim(),
-        bot_answer: form.bot_answer.trim(),
-        cited_texts: form.cited_texts
+        answer: form.answer.trim(),
+        source_citations: form.source_citations
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean),
-        tags: form.tags
-          .split(',')
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean),
+        topic: form.topic.trim() || undefined,
       });
       toast.success('Bookmark saved to your account.');
-      setForm({ question: '', bot_answer: '', cited_texts: '', tags: '' });
+      setForm({ question: '', answer: '', source_citations: '', topic: '' });
       setShowAdd(false);
       loadBookmarks();
     } catch (err) {
@@ -98,11 +95,16 @@ export default function AyurSaathiBookmarks() {
   };
 
   const allTags = Array.from(
-    new Set(bookmarks.flatMap((bm) => (Array.isArray(bm.tags) ? bm.tags : [])))
+    new Set(
+      bookmarks.flatMap((bm) => {
+        if (bm.topic) return [bm.topic];
+        return Array.isArray(bm.tags) ? bm.tags : [];
+      })
+    )
   );
 
   const visibleBookmarks = activeTag
-    ? bookmarks.filter((bm) => (bm.tags || []).includes(activeTag))
+    ? bookmarks.filter((bm) => bm.topic === activeTag || (bm.tags || []).includes(activeTag))
     : bookmarks;
 
   const activeDosha =
@@ -211,47 +213,51 @@ export default function AyurSaathiBookmarks() {
             }
           />
         ) : (
-          visibleBookmarks.map((bm) => (
-            <article key={bm._id || bm.id} className="card-flat p-5 sm:p-6 flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                  {formatDate(bm.created_at)}
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(bm.tags || []).map((tag) => (
-                    <Badge
-                      key={tag}
-                      tone={tag.includes('schedule') || tag.includes('risk') ? 'risk' : 'neutral'}
-                      mono
-                    >
-                      {tag}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-              <h2 className="font-title text-title-md text-on-surface">Q: {bm.question}</h2>
-              <p className="font-body text-body-md text-on-surface-muted whitespace-pre-line">
-                {bm.bot_answer}
-              </p>
-
-              {Array.isArray(bm.cited_texts) && bm.cited_texts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-outline">
-                  <span className="font-label text-label-sm text-on-surface-muted">
-                    Cited Texts:
+          visibleBookmarks.map((bm) => {
+            const citations = bm.source_citations || bm.cited_texts || [];
+            const topicBadges = bm.topic ? [bm.topic] : bm.tags || [];
+            return (
+              <article key={bm.id || bm._id} className="card-flat p-5 sm:p-6 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                    {formatDate(bm.created_at)}
                   </span>
-                  {bm.cited_texts.map((text) => (
-                    <span
-                      key={text}
-                      className="px-2.5 py-0.5 rounded bg-surface-subtle border border-outline font-label text-label-sm text-primary"
-                    >
-                      {text}
-                    </span>
-                  ))}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {topicBadges.map((tag) => (
+                      <Badge
+                        key={tag}
+                        tone={tag.toLowerCase().includes('schedule') || tag.toLowerCase().includes('risk') ? 'risk' : 'neutral'}
+                        mono
+                      >
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </article>
-          ))
+
+                <h2 className="font-title text-title-md text-on-surface">Q: {bm.question}</h2>
+                <p className="font-body text-body-md text-on-surface-muted whitespace-pre-line">
+                  {bm.answer || bm.bot_answer}
+                </p>
+
+                {Array.isArray(citations) && citations.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-outline">
+                    <span className="font-label text-label-sm text-on-surface-muted">
+                      Cited Texts:
+                    </span>
+                    {citations.map((text) => (
+                      <span
+                        key={text}
+                        className="px-2.5 py-0.5 rounded bg-surface-subtle border border-outline font-label text-label-sm text-primary"
+                      >
+                        {text}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })
         )}
       </section>
 
@@ -353,8 +359,8 @@ export default function AyurSaathiBookmarks() {
                 <textarea
                   required
                   rows={4}
-                  value={form.bot_answer}
-                  onChange={(e) => setForm({ ...form, bot_answer: e.target.value })}
+                  value={form.answer}
+                  onChange={(e) => setForm({ ...form, answer: e.target.value })}
                   placeholder="Paste the Botpress / AyurSaathi response"
                   className="input-clinical px-3 py-2 text-body-sm"
                 />
@@ -365,8 +371,8 @@ export default function AyurSaathiBookmarks() {
                   Cited Texts (comma-separated)
                 </span>
                 <input
-                  value={form.cited_texts}
-                  onChange={(e) => setForm({ ...form, cited_texts: e.target.value })}
+                  value={form.source_citations}
+                  onChange={(e) => setForm({ ...form, source_citations: e.target.value })}
                   placeholder="e.g., Charak Samhita, Ashtanga Hridayam"
                   className="input-clinical px-3 py-2 text-body-sm"
                 />
@@ -374,13 +380,13 @@ export default function AyurSaathiBookmarks() {
 
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-sm text-on-surface">
-                  Tags (comma-separated)
+                  Topic (optional)
                 </span>
                 <input
-                  value={form.tags}
-                  onChange={(e) => setForm({ ...form, tags: e.target.value })}
-                  placeholder="e.g., dinacharya, pitta"
-                  className="input-clinical px-3 py-2 text-body-sm font-mono"
+                  value={form.topic}
+                  onChange={(e) => setForm({ ...form, topic: e.target.value })}
+                  placeholder="e.g., Dinacharya"
+                  className="input-clinical px-3 py-2 text-body-sm"
                 />
               </label>
 

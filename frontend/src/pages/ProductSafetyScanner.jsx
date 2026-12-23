@@ -320,7 +320,7 @@ export default function ProductSafetyScanner() {
                 const tone = getSafetyTone(item.safety_score ?? item.safety_grade);
                 return (
                   <button
-                    key={item._id || item.id}
+                    key={item.scan_id || item._id || item.id}
                     type="button"
                     onClick={() => openHistoryScan(item)}
                     className="card-flat p-5 text-left flex items-center justify-between gap-4 hover:border-primary transition-colors"

@@ -55,6 +55,8 @@ export default function VaidyaLocator() {
     city: '',
     state: '',
     pincode: '',
+    latitude: '',
+    longitude: '',
     phone: '',
     website: '',
     timings: '',
@@ -97,9 +99,11 @@ export default function VaidyaLocator() {
         const res = await vaidyaApi.nearby(params);
         const list = extractArray(res.data, ['vaidyas', 'items', 'results']);
         setVaidyas(list);
-        setSelectedId(list[0]?._id || list[0]?.external_id || null);
-        setRadiusUsed(res.data?.radius_used_km ?? res.meta?.radius_km ?? null);
-        setIsFallbackTeleconsult(Boolean(res.data?.teleconsultation_fallback));
+        setSelectedId(list[0]?.id || list[0]?._id || list[0]?.external_id || null);
+        setRadiusUsed(res.data?.applied_radius_km ?? res.data?.radius_used_km ?? res.meta?.radius_km ?? null);
+        setIsFallbackTeleconsult(
+          res.data?.fallback_mode === 'teleconsultation' || Boolean(res.data?.teleconsultation_fallback)
+        );
         const pg = extractPagination(res.data, targetPage);
         setPage(pg.page);
         setTotalPages(pg.totalPages);
@@ -177,6 +181,21 @@ export default function VaidyaLocator() {
       toast.warning('Please sign in first to register a practice.');
       return;
     }
+    const latNum = Number(regForm.latitude);
+    const lngNum = Number(regForm.longitude);
+    if (
+      !regForm.latitude ||
+      !regForm.longitude ||
+      Number.isNaN(latNum) ||
+      Number.isNaN(lngNum) ||
+      latNum < 6 ||
+      latNum > 38 ||
+      lngNum < 68 ||
+      lngNum > 98
+    ) {
+      toast.warning('Enter valid Indian coordinates (Lat 6–38, Lng 68–98) or click Use GPS.');
+      return;
+    }
     setSubmittingReg(true);
     try {
       await vaidyaApi.register({
@@ -199,10 +218,12 @@ export default function VaidyaLocator() {
           line1: regForm.line1.trim(),
           city: regForm.city.trim(),
           state: regForm.state.trim(),
-          pincode: regForm.pincode.trim(),
+          pincode: regForm.pincode.trim() || null,
         },
+        latitude: latNum,
+        longitude: lngNum,
         contact: {
-          phone: regForm.phone.trim(),
+          phone: regForm.phone.trim() || null,
           website: regForm.website.trim() || null,
           timings: regForm.timings.trim() || null,
         },
@@ -292,7 +313,7 @@ export default function VaidyaLocator() {
               </div>
 
               {vaidyas.map((v) => {
-                const vid = v._id || v.external_id;
+                const vid = v.id || v._id || v.external_id;
                 const active = vid === selectedId;
                 return (
                   <article
@@ -533,7 +554,7 @@ export default function VaidyaLocator() {
               </div>
             ) : (
               mapPins.map(({ vaidya, xPct, yPct }) => {
-                const vid = vaidya._id || vaidya.external_id;
+                const vid = vaidya.id || vaidya._id || vaidya.external_id;
                 const isSelected = vid === selectedId;
                 return (
                   <button
@@ -701,6 +722,63 @@ export default function VaidyaLocator() {
                   value={regForm.pincode}
                   onChange={(e) => setRegForm({ ...regForm, pincode: e.target.value })}
                   placeholder="e.g., 302006"
+                  className="input-clinical px-3 py-2 text-body-sm font-mono"
+                />
+              </label>
+
+              <div className="flex items-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!navigator.geolocation) {
+                      toast.warning('Geolocation is not supported in this browser.');
+                      return;
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                      (pos) => {
+                        setRegForm((prev) => ({
+                          ...prev,
+                          latitude: pos.coords.latitude.toFixed(5),
+                          longitude: pos.coords.longitude.toFixed(5),
+                        }));
+                        toast.success('Coordinates filled from GPS.');
+                      },
+                      () => toast.error('Location permission denied. Enter latitude & longitude manually.')
+                    );
+                  }}
+                  className="btn-secondary w-full py-2 text-label-sm"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" />
+                  <span>Fill GPS Coordinates</span>
+                </button>
+              </div>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface">Latitude (6–38)</span>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  min={6}
+                  max={38}
+                  value={regForm.latitude}
+                  onChange={(e) => setRegForm({ ...regForm, latitude: e.target.value })}
+                  placeholder="e.g., 26.9124"
+                  className="input-clinical px-3 py-2 text-body-sm font-mono"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface">Longitude (68–98)</span>
+                <input
+                  required
+                  type="number"
+                  step="any"
+                  min={68}
+                  max={98}
+                  value={regForm.longitude}
+                  onChange={(e) => setRegForm({ ...regForm, longitude: e.target.value })}
+                  placeholder="e.g., 75.7873"
                   className="input-clinical px-3 py-2 text-body-sm font-mono"
                 />
               </label>

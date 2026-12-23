@@ -379,28 +379,31 @@ export default function InformationHub() {
               </p>
             </div>
           ) : (
-            bookmarks.map((bm) => (
-              <article key={bm._id || bm.id} className="card-flat p-4 flex flex-col gap-2.5">
-                <span className="font-mono text-mono-sm text-on-surface-muted">
-                  {formatDate(bm.created_at)}
-                </span>
-                <h3 className="font-title text-title-md text-on-surface line-clamp-2">
-                  {bm.question}
-                </h3>
-                <p className="font-body text-body-sm text-on-surface-muted line-clamp-3">
-                  {bm.bot_answer}
-                </p>
-                {Array.isArray(bm.cited_texts) && bm.cited_texts.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-outline">
-                    {bm.cited_texts.map((c) => (
-                      <Badge key={c} tone="neutral">
-                        {c}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </article>
-            ))
+            bookmarks.map((bm) => {
+              const citations = bm.source_citations || bm.cited_texts || [];
+              return (
+                <article key={bm.id || bm._id} className="card-flat p-4 flex flex-col gap-2.5">
+                  <span className="font-mono text-mono-sm text-on-surface-muted">
+                    {formatDate(bm.created_at)}
+                  </span>
+                  <h3 className="font-title text-title-md text-on-surface line-clamp-2">
+                    {bm.question}
+                  </h3>
+                  <p className="font-body text-body-sm text-on-surface-muted line-clamp-3">
+                    {bm.answer || bm.bot_answer}
+                  </p>
+                  {Array.isArray(citations) && citations.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-outline">
+                      {citations.map((c) => (
+                        <Badge key={c} tone="neutral">
+                          {c}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              );
+            })
           )}
         </aside>
       </div>
