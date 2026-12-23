@@ -64,7 +64,7 @@ export default function NotFoundPage() {
   return (
     <main
       ref={rootRef}
-      className="relative min-h-[100dvh] w-full overflow-hidden flex items-center justify-center px-4 sm:px-6 lg:px-8 py-10 sm:py-14"
+      className="relative min-h-[100dvh] w-full overflow-hidden flex items-center justify-center px-4 sm:px-6 lg:px-8 py-4 sm:py-6 md:py-8"
       style={{
         background: 'linear-gradient(180deg, #16382C 0%, #102B22 52%, #081712 100%)',
       }}
@@ -89,11 +89,11 @@ export default function NotFoundPage() {
       />
 
       {/* Modular Frosted-Glass Container */}
-      <section className="relative z-10 w-full max-w-[880px] rounded-3xl bg-white/[0.05] backdrop-blur-xl border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_28px_72px_-28px_rgba(0,0,0,0.58)] overflow-hidden">
-        <div className="grid grid-cols-1 md:grid-cols-12 items-center gap-8 md:gap-10 p-7 sm:p-10 md:p-12">
+      <section className="relative z-10 w-full max-w-[820px] rounded-3xl bg-white/[0.05] backdrop-blur-xl border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_28px_72px_-28px_rgba(0,0,0,0.58)] overflow-hidden">
+        <div className="grid grid-cols-1 md:grid-cols-12 items-center gap-5 sm:gap-6 md:gap-8 p-5 sm:p-7 md:p-9">
           {/* Left: Stylized Botanical Lotus-Compass Model */}
           <div className="nf-enter md:col-span-5 flex items-center justify-center">
-            <div className="relative w-48 h-48 sm:w-56 sm:h-56 md:w-64 md:h-64 flex items-center justify-center">
+            <div className="relative w-32 h-32 sm:w-44 sm:h-44 md:w-52 md:h-52 flex items-center justify-center">
               {/* Soft halo */}
               <div
                 aria-hidden="true"
@@ -212,28 +212,28 @@ export default function NotFoundPage() {
           </div>
 
           {/* Right: Editorial Stacked Message & Primary Actions */}
-          <div className="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left gap-5">
-            <span className="nf-enter inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/8 border border-white/15 font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#6EE7B7]">
+          <div className="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left gap-3.5 sm:gap-4">
+            <span className="nf-enter inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/8 border border-white/15 font-mono text-[10px] uppercase tracking-[0.2em] text-[#6EE7B7]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#6EE7B7]" aria-hidden="true" />
               Route Not Found
             </span>
 
-            <h1 className="nf-enter font-headline leading-[1.02] tracking-[-0.025em] font-medium text-[#FBF6D8] flex flex-col items-center md:items-start">
-              <span className="text-[64px] sm:text-[84px] lg:text-[96px]">404</span>
-              <span className="text-[28px] sm:text-[38px] lg:text-[42px] text-[#EAF3EE] mt-1">
+            <h1 className="nf-enter font-headline leading-[1.04] tracking-[-0.025em] font-medium text-[#FBF6D8] flex flex-col items-center md:items-start">
+              <span className="text-[48px] sm:text-[64px] lg:text-[78px]">404</span>
+              <span className="text-[24px] sm:text-[32px] lg:text-[36px] text-[#EAF3EE] mt-0.5">
                 Page Not Found
               </span>
             </h1>
 
-            <p className="nf-enter font-body text-sm sm:text-[15.5px] leading-[1.65] text-[#C8DBD2]/90 max-w-md text-pretty">
+            <p className="nf-enter font-body text-[13px] sm:text-[14.5px] leading-[1.55] text-[#C8DBD2]/90 max-w-md text-pretty">
               This route has drifted off the SeekAyurveda path. Head back home or jump directly into
               one of our wellness tools below.
             </p>
 
-            <div className="nf-enter flex flex-wrap items-center justify-center md:justify-start gap-3 pt-1 w-full sm:w-auto">
+            <div className="nf-enter flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-3 pt-0.5 w-full sm:w-auto">
               <Link
                 to="/"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] rounded-full bg-[#FBF6D8] text-[#143B2E] hover:bg-white font-label text-sm font-semibold transition-all duration-200 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)] whitespace-nowrap"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-[#FBF6D8] text-[#143B2E] hover:bg-white font-label text-xs sm:text-sm font-semibold transition-all duration-200 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.45)] whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4 shrink-0" />
                 <span>Back to Home</span>
@@ -241,7 +241,7 @@ export default function NotFoundPage() {
 
               <Link
                 to="/scanner"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-full bg-white/10 hover:bg-white/18 text-[#FBF6D8] border border-white/20 font-label text-sm font-medium transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-white/10 hover:bg-white/18 text-[#FBF6D8] border border-white/20 font-label text-xs sm:text-sm font-medium transition-colors whitespace-nowrap"
               >
                 <ScanLine className="w-4 h-4 shrink-0" />
                 <span>Open Scanner</span>
@@ -251,7 +251,7 @@ export default function NotFoundPage() {
         </div>
 
         {/* Modular Quick Navigation Strip */}
-        <footer className="border-t border-white/10 bg-black/15 px-6 sm:px-10 py-4 flex flex-wrap items-center justify-between gap-3">
+        <footer className="border-t border-white/10 bg-black/15 px-5 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <Link
             to="/"
             className="font-headline text-sm font-semibold tracking-tight text-[#FBF6D8]"
