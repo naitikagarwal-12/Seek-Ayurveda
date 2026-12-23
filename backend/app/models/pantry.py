@@ -126,3 +126,44 @@ class BookmarkToggleResponse(BaseModel):
     log_id: str
     is_bookmarked: bool
     updated_at: datetime
+
+
+class SaveRecipeBookmarkRequest(BaseModel):
+    recipe_key: str | None = Field(default=None, max_length=150)
+    title: str = Field(..., min_length=2, max_length=200)
+    description: str = ""
+    ayurvedic_benefits: str | None = None
+    meal_type: list[str] = Field(default_factory=list)
+    dosha_tags: list[str] = Field(default_factory=list)
+    ritucharya_tags: list[str] = Field(default_factory=list)
+    matched_ingredients: list[str] = Field(default_factory=list)
+    missing_ingredients: list[str] = Field(default_factory=list)
+    prep_time_mins: int | None = None
+    steps: list[str] = Field(default_factory=list)
+    source: Literal["db_verified", "ai_generated"] = "db_verified"
+    dosha_used: str | None = None
+    ritucharya_tag: str | None = None
+
+
+class SavedRecipeBookmark(BaseModel):
+    id: str
+    recipe_key: str
+    title: str
+    description: str = ""
+    ayurvedic_benefits: str | None = None
+    meal_type: list[str] = Field(default_factory=list)
+    dosha_tags: list[str] = Field(default_factory=list)
+    ritucharya_tags: list[str] = Field(default_factory=list)
+    matched_ingredients: list[str] = Field(default_factory=list)
+    missing_ingredients: list[str] = Field(default_factory=list)
+    prep_time_mins: int | None = None
+    steps: list[str] = Field(default_factory=list)
+    source: Literal["db_verified", "ai_generated"] = "db_verified"
+    dosha_used: str | None = None
+    ritucharya_tag: str | None = None
+    created_at: datetime
+
+
+class DeleteRecipeBookmarkResponse(BaseModel):
+    id: str
+    deleted: bool = True

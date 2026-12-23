@@ -6,7 +6,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "SeekAyurveda API"
     ENVIRONMENT: str = "development"
     FRONTEND_URL: str = "http://localhost:5173"
-
+    GOOGLE_CLIENT_ID: str = ""
+    
     MONGO_URI: str
     MONGO_DB_NAME: str = "seekayurveda"
 

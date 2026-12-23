@@ -18,21 +18,29 @@ THE_HINDU_FEEDS = [
 
 GOOGLE_NEWS_RSS_BASE = "https://news.google.com/rss/search?q={query}&hl=en-IN&gl=IN&ceid=IN:en"
 
-AYUSH_KEYWORDS = (
-    "ayush",
-    "ayurveda",
-    "ayurvedic",
-    "panchakarma",
-    "medicinal plant",
-    "herbal",
-    "siddha",
-    "unani",
-    "ncism",
-    "all india institute of ayurveda",
-    "ccras",
-    "fssai",
-    "icmr",
-    "traditional medicine",
+# Strict word-boundary regex for authentic Ayurveda & Ayush relevance
+AYURVEDA_CORE_RE = re.compile(
+    r"\b("
+    r"ayurved\w*|ayush|ministry\s+of\s+ayush|national\s+ayush\s+mission|"
+    r"panchakarma|vaidya\w*|bams|ccras|ncism|aiia|all\s+india\s+institute\s+of\s+ayurveda|"
+    r"national\s+institute\s+of\s+ayurveda|itrai|itra\s+jamnagar|"
+    r"rasayana|tridosha|prakriti|dinacharya|ritucharya|viruddha\s+ahara|"
+    r"charaka|sushruta|ashtanga\s+hridaya|dravyaguna|kayachikitsa|shalakya|"
+    r"ashwagandha|triphala|chyawanprash|giloy|guduchi|brahmi|shatavari|"
+    r"guggul\w*|shilajit|haritaki|bibhitaki|amalaki|trikatu|dashamoola|"
+    r"kottakkal|arya\s+vaidya|pharmacopoeia\s+commission\s+for\s+indian\s+medicine|"
+    r"medicinal\s+plants\s+board|nmpb"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Reject non-medical noise, stock-ticker promos, astrology, or pure ad/PR copy
+NOISE_EXCLUDE_RE = re.compile(
+    r"\b("
+    r"horoscope|zodiac|astrology|tarot|share\s+price|stock\s+market|ipo|quarterly\s+results|"
+    r"q[1-4]\s+fy|dividend|coupon|discount\s+code|sponsored|celebrity\s+gossip|box\s+office"
+    r")\b",
+    re.IGNORECASE,
 )
 
 TRUSTED_NEWS_PUBLISHERS = (
@@ -73,6 +81,22 @@ BLOCKED_PR_PUBLISHERS = (
     "issuewire",
     "accesswire",
 )
+
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+}
+
+
+def is_authentic_ayurveda_text(title: str, summary: str = "") -> bool:
+    """Returns True only if the item is explicitly about Ayurveda/Ayush and not promotional/noise."""
+    combined = f"{title} {summary}"
+    if NOISE_EXCLUDE_RE.search(combined):
+        return False
+    return bool(AYURVEDA_CORE_RE.search(combined))
 
 
 async def enrich_with_openalex(doi: str | None) -> dict:
@@ -139,9 +163,10 @@ def _is_trusted_publisher(publisher: str) -> bool:
 
 
 async def _fetch_rss_entries(url: str, timeout: float = 15.0) -> list:
-    headers = {"User-Agent": settings.NOMINATIM_USER_AGENT}
     try:
-        async with httpx.AsyncClient(timeout=timeout, headers=headers, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=timeout, headers=BROWSER_HEADERS, follow_redirects=True
+        ) as client:
             resp = await client.get(url)
             if resp.status_code != 200:
                 return []
@@ -153,9 +178,9 @@ async def _fetch_rss_entries(url: str, timeout: float = 15.0) -> list:
 
 async def fetch_pib_ayush_news(limit: int = 5) -> list[dict]:
     """
-    Fetches official Government of India Ayush/Health press releases.
-    Tier 1: Official PIB English RSS (ModId=6&Lang=1&Regid=1).
-    Tier 2 Fallback: Google News India RSS strictly scoped to pib.gov.in / ddnews.gov.in.
+    Fetches official Government of India Ayurveda / Ministry of Ayush press releases ONLY.
+    Tier 1: Official PIB English RSS.
+    Tier 2 Fallback: Google News India RSS strictly scoped to pib.gov.in / ddnews.gov.in / ayush.gov.in.
     """
     items: list[dict] = []
     seen_ids: set[str] = set()
@@ -168,9 +193,7 @@ async def fetch_pib_ayush_news(limit: int = 5) -> list[dict]:
         link = (entry.get("link") or "").strip()
         if not title or not link:
             continue
-
-        haystack = f"{title} {summary}".lower()
-        if not any(kw in haystack for kw in AYUSH_KEYWORDS):
+        if not is_authentic_ayurveda_text(title, summary):
             continue
 
         ext_id = f"pib:{hashlib.sha1(link.encode('utf-8')).hexdigest()[:16]}"
@@ -196,11 +219,11 @@ async def fetch_pib_ayush_news(limit: int = 5) -> list[dict]:
         if len(items) >= limit:
             return items
 
-    # Tier 2 Fallback: Official government portals via Google News India RSS
+    # Tier 2 Fallback: Official government portals via Google News India RSS (strictly Ayurveda/Ayush)
     if len(items) < limit:
         govt_query = quote_plus(
-            '(Ayush OR Ayurveda OR "Ministry of Ayush" OR ICMR OR FSSAI) '
-            '(site:pib.gov.in OR site:ddnews.gov.in) when:21d'
+            '(Ayurveda OR Ayurvedic OR "Ministry of Ayush" OR AYUSH OR CCRAS OR AIIA OR Panchakarma) '
+            '(site:pib.gov.in OR site:ddnews.gov.in OR site:ayush.gov.in) when:30d'
         )
         gn_entries = await _fetch_rss_entries(GOOGLE_NEWS_RSS_BASE.format(query=govt_query), timeout=15.0)
         for entry in gn_entries:
@@ -210,12 +233,15 @@ async def fetch_pib_ayush_news(limit: int = 5) -> list[dict]:
                 continue
 
             title, publisher = _split_google_news_title(raw_title, entry.get("source"))
+            summary = _strip_html(entry.get("summary") or entry.get("description") or "")
+            if not is_authentic_ayurveda_text(title, summary):
+                continue
+
             ext_id = f"govt:{_title_digest(title)}"
             if ext_id in seen_ids:
                 continue
             seen_ids.add(ext_id)
 
-            summary = _strip_html(entry.get("summary") or entry.get("description") or "")
             items.append(
                 {
                     "external_id": ext_id,
@@ -239,55 +265,62 @@ async def fetch_pib_ayush_news(limit: int = 5) -> list[dict]:
 
 async def fetch_daily_health_news(limit: int = 5) -> list[dict]:
     """
-    Fetches daily authentic Indian Ayurveda & Health news.
-    Combines verified Indian publishers via Google News India RSS (Ayurveda/AYUSH focus)
-    with The Hindu Health & Fitness RSS feeds.
+    Fetches daily authentic Indian Ayurveda news ONLY from verified publishers.
+    General non-Ayurveda health/fitness articles are strictly filtered out.
     """
     items: list[dict] = []
     seen_ids: set[str] = set()
 
-    # Stream A: Ayurveda & AYUSH daily news from trusted Indian outlets (up to 3 slots)
-    ayurveda_target = min(3, limit)
-    ayur_query = quote_plus(
-        '(Ayurveda OR Ayurvedic OR AYUSH OR "herbal medicine" OR "medicinal plants") '
-        '-site:pib.gov.in when:7d'
-    )
-    gn_entries = await _fetch_rss_entries(GOOGLE_NEWS_RSS_BASE.format(query=ayur_query), timeout=15.0)
-    for entry in gn_entries:
-        raw_title = _strip_html(entry.get("title") or "")
-        link = (entry.get("link") or "").strip()
-        if not raw_title or not link:
-            continue
+    queries = [
+        '(Ayurveda OR Ayurvedic OR "Ministry of Ayush" OR Panchakarma OR CCRAS OR AIIA) -site:pib.gov.in when:14d',
+        '(Ashwagandha OR Triphala OR Giloy OR Brahmi OR "Ayurvedic medicine" OR "Ayurveda research") -site:pib.gov.in when:30d',
+    ]
 
-        title, publisher = _split_google_news_title(raw_title, entry.get("source"))
-        if not _is_trusted_publisher(publisher):
-            continue
-
-        ext_id = f"news:{_title_digest(title)}"
-        if ext_id in seen_ids:
-            continue
-        seen_ids.add(ext_id)
-
-        summary = _strip_html(entry.get("summary") or entry.get("description") or "")
-        items.append(
-            {
-                "external_id": ext_id,
-                "article_type": "daily_news",
-                "title": title,
-                "abstract_text": summary if len(summary) > len(title) else title,
-                "authors": [publisher],
-                "journal_or_publisher": publisher,
-                "published_at": _parse_rss_date(entry.get("published")),
-                "source_url": link,
-                "doi": None,
-                "is_open_access": True,
-                "pub_types": ["verified_news"],
-            }
-        )
-        if len(items) >= ayurveda_target:
+    # Stream A: Verified Indian news outlets via Google News India RSS (strict Ayurveda)
+    for raw_query in queries:
+        if len(items) >= limit:
             break
+        gn_entries = await _fetch_rss_entries(
+            GOOGLE_NEWS_RSS_BASE.format(query=quote_plus(raw_query)), timeout=15.0
+        )
+        for entry in gn_entries:
+            raw_title = _strip_html(entry.get("title") or "")
+            link = (entry.get("link") or "").strip()
+            if not raw_title or not link:
+                continue
 
-    # Stream B: The Hindu Health & Fitness RSS for rich daily Indian health coverage
+            title, publisher = _split_google_news_title(raw_title, entry.get("source"))
+            if not _is_trusted_publisher(publisher):
+                continue
+
+            summary = _strip_html(entry.get("summary") or entry.get("description") or "")
+            if not is_authentic_ayurveda_text(title, summary):
+                continue
+
+            ext_id = f"news:{_title_digest(title)}"
+            if ext_id in seen_ids:
+                continue
+            seen_ids.add(ext_id)
+
+            items.append(
+                {
+                    "external_id": ext_id,
+                    "article_type": "daily_news",
+                    "title": title,
+                    "abstract_text": summary if len(summary) > len(title) else title,
+                    "authors": [publisher],
+                    "journal_or_publisher": publisher,
+                    "published_at": _parse_rss_date(entry.get("published")),
+                    "source_url": link,
+                    "doi": None,
+                    "is_open_access": True,
+                    "pub_types": ["verified_news"],
+                }
+            )
+            if len(items) >= limit:
+                break
+
+    # Stream B: The Hindu Health & Fitness RSS — ONLY if explicitly Ayurveda-related
     for pub_name, feed_url in THE_HINDU_FEEDS:
         if len(items) >= limit:
             break
@@ -297,6 +330,8 @@ async def fetch_daily_health_news(limit: int = 5) -> list[dict]:
             summary = _strip_html(entry.get("summary") or entry.get("description") or "")
             link = (entry.get("link") or "").strip()
             if not title or not link:
+                continue
+            if not is_authentic_ayurveda_text(title, summary):
                 continue
 
             ext_id = f"news:{_title_digest(title)}"

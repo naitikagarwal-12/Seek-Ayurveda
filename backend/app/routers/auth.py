@@ -1,8 +1,11 @@
 from datetime import datetime, timezone
+import os
+import httpx
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import limiter
 from app.core.security import (
@@ -17,6 +20,7 @@ from app.models.user import (
     AuthTokenResponse,
     DoshaProfile,
     DoshaQuizRequest,
+    GoogleAuthRequest,
     HealthProfile,
     RefreshTokenRequest,
     UserLoginRequest,
@@ -27,6 +31,9 @@ from app.models.user import (
 from app.services.dosha_engine import compute_dosha_profile
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth & Dosha Profile"])
+
+GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
+VALID_GOOGLE_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
 
 
 def serialize_user(doc: dict) -> UserPublic:
@@ -94,11 +101,130 @@ async def login(
     db: AsyncDatabase = Depends(get_db),
 ):
     user = await db.users.find_one({"email": payload.email.lower().strip()})
-    if not user or not verify_password(payload.password, user["password_hash"]):
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
+    if not user.get("password_hash"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This account uses Google Sign-In. Please continue with Google.",
+        )
+    if not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    access, refresh = create_token_pair(str(user["_id"]))
+    return APIResponse(
+        data=AuthTokenResponse(
+            access_token=access,
+            refresh_token=refresh,
+            user=serialize_user(user),
+        ),
+        meta=MetaInfo(source_tier="db_verified"),
+    )
+
+
+@router.post("/google", response_model=APIResponse[AuthTokenResponse])
+@limiter.limit("20/minute")
+async def google_login(
+    request: Request,
+    payload: GoogleAuthRequest,
+    db: AsyncDatabase = Depends(get_db),
+):
+    google_client_id = (
+        getattr(settings, "GOOGLE_CLIENT_ID", "") or os.getenv("GOOGLE_CLIENT_ID", "")
+    ).strip()
+    if not google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google Sign-In is not configured on the server.",
+        )
+
+    raw_token = payload.resolve_token()
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Missing Google credential token.",
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(GOOGLE_TOKENINFO_URL, params={"id_token": raw_token})
+    except httpx.HTTPError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Unable to reach Google authentication servers. Please try again.",
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired Google credential.",
+        )
+
+    info = resp.json()
+    if (
+        info.get("aud") != google_client_id
+        or info.get("iss") not in VALID_GOOGLE_ISSUERS
+        or str(info.get("email_verified", "")).lower() != "true"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google token verification failed.",
+        )
+
+    email = (info.get("email") or "").lower().strip()
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Google account email is unavailable.",
+        )
+
+    now = datetime.now(timezone.utc)
+    google_sub = info.get("sub")
+    full_name = (info.get("name") or email.split("@")[0]).strip()
+    avatar_url = info.get("picture")
+
+    user = await db.users.find_one({"email": email})
+    if user:
+        updates: dict = {"updated_at": now}
+        if google_sub and not user.get("google_sub"):
+            updates["google_sub"] = google_sub
+        if avatar_url:
+            merged_meta = dict(user.get("metadata") or {})
+            merged_meta.setdefault("avatar_url", avatar_url)
+            updates["metadata"] = merged_meta
+        await db.users.update_one({"_id": user["_id"]}, {"$set": updates})
+        user = await db.users.find_one({"_id": user["_id"]})
+    else:
+        merged_meta = dict(payload.metadata or {})
+        if avatar_url:
+            merged_meta["avatar_url"] = avatar_url
+        user_doc = {
+            "email": email,
+            "password_hash": None,
+            "auth_provider": "google",
+            "google_sub": google_sub,
+            "full_name": full_name,
+            "role": "user",
+            "dosha_profile": DoshaProfile().model_dump(),
+            "health_profile": HealthProfile().model_dump(),
+            "default_location": None,
+            "schema_version": 1,
+            "metadata": merged_meta,
+            "created_at": now,
+            "updated_at": now,
+        }
+        try:
+            res = await db.users.insert_one(user_doc)
+            user_doc["_id"] = res.inserted_id
+            user = user_doc
+        except DuplicateKeyError:
+            user = await db.users.find_one({"email": email})
 
     access, refresh = create_token_pair(str(user["_id"]))
     return APIResponse(

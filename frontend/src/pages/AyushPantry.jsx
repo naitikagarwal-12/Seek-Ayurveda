@@ -18,7 +18,7 @@ import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import { CardSkeleton } from '../components/ui/Skeleton';
-import { extractArray, formatLabel, getFileValidationError } from '../utils/format';
+import { extractArray, formatDate, formatLabel, getFileValidationError } from '../utils/format';
 
 const DOSHA_OPTIONS = ['Vata', 'Pitta', 'Kapha'];
 const MEAL_OPTIONS = [
@@ -26,6 +26,13 @@ const MEAL_OPTIONS = [
   { value: 'lunch', label: 'Lunch' },
   { value: 'dinner', label: 'Dinner' },
 ];
+
+const getRecipeKey = (recipe) =>
+  String(recipe?.recipe_key || recipe?.title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 120);
 
 export default function AyushPantry() {
   const { user, isAuthenticated } = useAuth();
@@ -50,14 +57,14 @@ export default function AyushPantry() {
   const [viruddhaWarnings, setViruddhaWarnings] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [aiRecipe, setAiRecipe] = useState(null);
-  const [currentLogId, setCurrentLogId] = useState(null);
-  const [isBookmarked, setIsBookmarked] = useState(false);
-  const [togglingBookmark, setTogglingBookmark] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState(null);
 
-  const [bookmarks, setBookmarks] = useState([]);
+  const [savedRecipes, setSavedRecipes] = useState([]);
+  const [legacyBookmarks, setLegacyBookmarks] = useState([]);
   const [bookmarksLoading, setBookmarksLoading] = useState(false);
   const [bookmarksError, setBookmarksError] = useState(null);
+  const [savingRecipeKey, setSavingRecipeKey] = useState(null);
+  const [activeSavedTag, setActiveSavedTag] = useState('');
 
   // Sync defaults from user profile when available
   useEffect(() => {
@@ -66,31 +73,113 @@ export default function AyushPantry() {
     }
     const coords = user?.default_location?.coordinates;
     if (Array.isArray(coords) && coords.length === 2 && !lat && !lng) {
-      // GeoJSON order: [longitude, latitude]
       setLng(String(coords[0]));
       setLat(String(coords[1]));
     }
   }, [user, lat, lng]);
 
   const loadBookmarks = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setSavedRecipes([]);
+      setLegacyBookmarks([]);
+      return;
+    }
     setBookmarksLoading(true);
     setBookmarksError(null);
     try {
-      const res = await pantryApi.bookmarks();
-      setBookmarks(extractArray(res.data, ['bookmarks', 'items', 'results', 'logs']));
-    } catch (err) {
-      setBookmarksError(err.message || 'Unable to load saved meals.');
+      const [savedRes, legacyRes] = await Promise.allSettled([
+        pantryApi.savedRecipes(),
+        pantryApi.bookmarks(),
+      ]);
+      if (savedRes.status === 'fulfilled') {
+        setSavedRecipes(extractArray(savedRes.value.data, ['items', 'bookmarks', 'results']));
+      }
+      if (legacyRes.status === 'fulfilled') {
+        setLegacyBookmarks(extractArray(legacyRes.value.data, ['bookmarks', 'items', 'results', 'logs']));
+      }
+      if (savedRes.status === 'rejected' && legacyRes.status === 'rejected') {
+        setBookmarksError(savedRes.reason?.message || 'Unable to load saved recipes.');
+      }
     } finally {
       setBookmarksLoading(false);
     }
   }, [isAuthenticated]);
 
+  // Preload saved recipes on auth so bookmark icons reflect real saved state on cards
   useEffect(() => {
-    if (view === 'bookmarks' && isAuthenticated) {
+    if (isAuthenticated) {
       loadBookmarks();
+    } else {
+      setSavedRecipes([]);
+      setLegacyBookmarks([]);
     }
-  }, [view, isAuthenticated, loadBookmarks]);
+  }, [isAuthenticated, loadBookmarks]);
+
+  const findSavedEntry = useCallback(
+    (recipe) => {
+      const key = getRecipeKey(recipe);
+      if (!key) return null;
+      return savedRecipes.find((s) => getRecipeKey(s) === key) || null;
+    },
+    [savedRecipes]
+  );
+
+  const handleToggleRecipeBookmark = async (recipe, e) => {
+    e?.stopPropagation();
+    if (!isAuthenticated) {
+      toast.warning('Sign in to bookmark your favourite recipes.');
+      return;
+    }
+    const key = getRecipeKey(recipe);
+    if (!key) return;
+
+    const existing = findSavedEntry(recipe);
+    setSavingRecipeKey(key);
+    try {
+      if (existing) {
+        await pantryApi.deleteSavedRecipe(existing.id);
+        setSavedRecipes((prev) => prev.filter((item) => item.id !== existing.id));
+        toast.success('Removed recipe from bookmarks.');
+      } else {
+        const res = await pantryApi.saveRecipe({
+          recipe_key: key,
+          title: recipe.title,
+          description: recipe.description || '',
+          ayurvedic_benefits: recipe.ayurvedic_benefits || null,
+          meal_type: recipe.meal_type || [mealType],
+          dosha_tags: recipe.dosha_tags || recipe.dosha_suitability || [dosha],
+          ritucharya_tags: recipe.ritucharya_tags || (ritucharyaTag ? [ritucharyaTag] : []),
+          matched_ingredients: recipe.matched_ingredients || [],
+          missing_ingredients: recipe.missing_ingredients || [],
+          prep_time_mins: recipe.prep_time_mins ?? recipe.prep_minutes ?? null,
+          steps: recipe.steps || [],
+          source: recipe._isAI || recipe.source === 'ai_generated' ? 'ai_generated' : 'db_verified',
+          dosha_used: dosha,
+          ritucharya_tag: ritucharyaTag || null,
+        });
+        const created = res.data;
+        if (created) {
+          setSavedRecipes((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+        }
+        toast.success('Recipe bookmarked to Saved Meals.');
+      }
+    } catch (err) {
+      toast.error(err.message || 'Unable to update recipe bookmark.');
+    } finally {
+      setSavingRecipeKey(null);
+    }
+  };
+
+  const handleRemoveLegacyLog = async (logId) => {
+    if (!logId) return;
+    try {
+      await pantryApi.toggleBookmark(logId, false);
+      setLegacyBookmarks((prev) => prev.filter((b) => (b.log_id || b._id) !== logId));
+      toast.success('Removed from saved meals.');
+    } catch (err) {
+      toast.error(err.message || 'Unable to remove saved meal.');
+    }
+  };
 
   const handleUseLocation = () => {
     if (!navigator.geolocation) {
@@ -169,8 +258,6 @@ export default function AyushPantry() {
       setViruddhaWarnings(data.viruddha_warnings || []);
       setRecipes(data.matched_recipes || data.recipes || []);
       setAiRecipe(data.ai_generated_recipe || null);
-      setCurrentLogId(data.log_id || null);
-      setIsBookmarked(Boolean(data.is_bookmarked));
       toast.success('Seasonal recipes updated.');
     } catch (err) {
       toast.error(err.message || 'Unable to fetch recipes right now.');
@@ -179,45 +266,26 @@ export default function AyushPantry() {
     }
   };
 
-  const handleToggleCurrentBookmark = async () => {
-    if (!isAuthenticated) {
-      toast.warning('Sign in to bookmark pantry logs.');
-      return;
-    }
-    if (!currentLogId) return;
-    setTogglingBookmark(true);
-    try {
-      const res = await pantryApi.toggleBookmark(currentLogId, !isBookmarked);
-      const next = Boolean(res.data?.is_bookmarked);
-      setIsBookmarked(next);
-      toast.success(next ? 'Pantry result saved to bookmarks.' : 'Removed from bookmarks.');
-    } catch (err) {
-      toast.error(err.message || 'Unable to update bookmark.');
-    } finally {
-      setTogglingBookmark(false);
-    }
-  };
-
-  const handleToggleSavedItem = async (logId, currentState) => {
-    if (!logId) return;
-    try {
-      const res = await pantryApi.toggleBookmark(logId, !currentState);
-      const next = Boolean(res.data?.is_bookmarked);
-      setBookmarks((prev) =>
-        next
-          ? prev.map((b) => (b.log_id === logId ? { ...b, is_bookmarked: true } : b))
-          : prev.filter((b) => (b.log_id || b._id) !== logId)
-      );
-      toast.success(next ? 'Meal bookmarked.' : 'Removed from saved meals.');
-    } catch (err) {
-      toast.error(err.message || 'Unable to update bookmark.');
-    }
-  };
-
   const allCards = [
     ...recipes.map((r) => ({ ...r, _isAI: r.source === 'ai_generated' || r.source === 'ai_reviewed' })),
-    ...(aiRecipe ? [{ ...aiRecipe, _isAI: true }] : []),
+    ...(aiRecipe && !recipes.some((r) => getRecipeKey(r) === getRecipeKey(aiRecipe))
+      ? [{ ...aiRecipe, _isAI: true }]
+      : []),
   ];
+
+  const savedTags = Array.from(
+    new Set(
+      savedRecipes.flatMap((r) => [...(r.dosha_tags || []), ...(r.ritucharya_tags || [])])
+    )
+  );
+  const visibleSavedRecipes = activeSavedTag
+    ? savedRecipes.filter(
+        (r) =>
+          (r.dosha_tags || []).includes(activeSavedTag) ||
+          (r.ritucharya_tags || []).includes(activeSavedTag)
+      )
+    : savedRecipes;
+  const totalSavedCount = savedRecipes.length + legacyBookmarks.length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -227,31 +295,38 @@ export default function AyushPantry() {
         title="Ayush Pantry"
         description="Ritucharya-matched nutrition and Viruddha Ahara compatibility auditing."
         actions={
-          <div className="inline-flex p-1 rounded-full bg-surface-subtle border border-outline">
-            <button
-              type="button"
-              onClick={() => setView('recipes')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm transition-all ${
-                view === 'recipes'
-                  ? 'bg-surface-card text-on-surface shadow-sm'
-                  : 'text-on-surface-muted hover:text-on-surface'
-              }`}
-            >
-              <UtensilsCrossed className="w-3.5 h-3.5" />
-              <span>Recipe Match</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('bookmarks')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm transition-all ${
-                view === 'bookmarks'
-                  ? 'bg-surface-card text-on-surface shadow-sm'
-                  : 'text-on-surface-muted hover:text-on-surface'
-              }`}
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span>Saved Meals</span>
-            </button>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {isAuthenticated && totalSavedCount > 0 && (
+              <Badge tone="neutral" mono>
+                {totalSavedCount} Saved
+              </Badge>
+            )}
+            <div className="inline-flex p-1 rounded-full bg-surface-subtle border border-outline">
+              <button
+                type="button"
+                onClick={() => setView('recipes')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm transition-all ${
+                  view === 'recipes'
+                    ? 'bg-surface-card text-on-surface shadow-sm'
+                    : 'text-on-surface-muted hover:text-on-surface'
+                }`}
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5" />
+                <span>Recipe Match</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('bookmarks')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm transition-all ${
+                  view === 'bookmarks'
+                    ? 'bg-surface-card text-on-surface shadow-sm'
+                    : 'text-on-surface-muted hover:text-on-surface'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>Saved Recipes</span>
+              </button>
+            </div>
           </div>
         }
       />
@@ -260,8 +335,8 @@ export default function AyushPantry() {
         !isAuthenticated ? (
           <EmptyState
             icon={Bookmark}
-            title="Sign in to view saved meals"
-            description="Bookmark Pantry recipes and AI-reviewed dishes inside your account to revisit anytime."
+            title="Sign in to view saved recipes"
+            description="Bookmark your favourite Ayurvedic recipes to access their ingredients and steps anytime."
             action={
               <Link to="/login" className="btn-primary">
                 Sign In / Register
@@ -277,7 +352,7 @@ export default function AyushPantry() {
           <EmptyState
             icon={AlertTriangle}
             tone="risk"
-            title="Unable to load saved meals"
+            title="Unable to load saved recipes"
             description={bookmarksError}
             action={
               <button type="button" onClick={loadBookmarks} className="btn-secondary">
@@ -285,65 +360,162 @@ export default function AyushPantry() {
               </button>
             }
           />
-        ) : bookmarks.length === 0 ? (
+        ) : totalSavedCount === 0 ? (
           <EmptyState
-            icon={UtensilsCrossed}
-            title="No bookmarked meals yet"
-            description="Run a fridge match on the Recipe Match tab to discover Ritucharya-aligned recipes."
+            icon={Bookmark}
+            title="No bookmarked recipes yet"
+            description="Click the Bookmark button on any matched recipe card to save your favourites here."
             action={
               <button type="button" onClick={() => setView('recipes')} className="btn-primary">
-                Match Ingredients
+                Explore Recipes
               </button>
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {bookmarks.map((item, idx) => {
-              const itemId = item.log_id || item._id;
-              const chipList = item.ingredients || item.confirmed_ingredients || [];
-              const season = item.ritucharya_tag || item.weather_snapshot?.ritucharya_tag;
-              return (
-                <article key={itemId || idx} className="card-flat p-5 flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge tone="safe">{item.dosha_used || 'Saved'}</Badge>
-                      {season && (
-                        <Badge tone="neutral" mono>
-                          {formatLabel(season)}
+          <div className="flex flex-col gap-5">
+            {savedTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveSavedTag('')}
+                  className={`px-3 py-1 rounded-full font-mono text-mono-sm border transition-colors ${
+                    !activeSavedTag
+                      ? 'bg-primary text-on-primary border-primary'
+                      : 'bg-surface-subtle text-on-surface-muted border-outline hover:text-on-surface'
+                  }`}
+                >
+                  All
+                </button>
+                {savedTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setActiveSavedTag(tag === activeSavedTag ? '' : tag)}
+                    className={`px-3 py-1 rounded-full font-mono text-mono-sm border transition-colors ${
+                      activeSavedTag === tag
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-subtle text-on-surface-muted border-outline hover:text-on-surface'
+                    }`}
+                  >
+                    {formatLabel(tag)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {visibleSavedRecipes.map((recipe) => {
+                const key = getRecipeKey(recipe);
+                return (
+                  <article key={recipe.id} className="card-flat p-5 flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge tone={recipe.source === 'ai_generated' ? 'moderate' : 'safe'}>
+                          {recipe.source === 'ai_generated' ? 'AI Custom' : 'Curated'}
                         </Badge>
-                      )}
-                    </div>
-                    {itemId && (
+                        {typeof recipe.prep_time_mins === 'number' && (
+                          <Badge tone="neutral" mono>
+                            {recipe.prep_time_mins}m
+                          </Badge>
+                        )}
+                        <span className="font-mono text-[11px] text-on-surface-muted">
+                          {formatDate(recipe.created_at)}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => handleToggleSavedItem(itemId, Boolean(item.is_bookmarked ?? true))}
-                        aria-label="Remove saved meal"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-outline text-label-sm font-label text-on-surface-muted hover:text-risk hover:border-risk/40 transition-colors"
+                        disabled={savingRecipeKey === key}
+                        onClick={(e) => handleToggleRecipeBookmark(recipe, e)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-outline text-label-sm font-label text-primary hover:text-risk hover:border-risk/40 transition-colors"
                       >
                         <Bookmark className="w-3.5 h-3.5 fill-current" />
                         <span>Remove</span>
                       </button>
-                    )}
-                  </div>
-                  <h2 className="font-headline text-headline-md text-on-surface">
-                    {item.top_recipe_title ||
-                      item.ai_generated_recipe?.title ||
-                      (item.matched_recipe_slugs || []).map(formatLabel).join(', ') ||
-                      'Saved Pantry Log'}
-                  </h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    {chipList.map((ing) => (
-                      <span
-                        key={ing}
-                        className="px-2 py-0.5 rounded bg-surface-subtle font-label text-label-sm text-on-surface-muted"
-                      >
-                        {ing}
-                      </span>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <h2 className="font-headline text-headline-md text-on-surface">
+                        {recipe.title}
+                      </h2>
+                      {(recipe.ayurvedic_benefits || recipe.description) && (
+                        <p className="font-body text-body-sm text-on-surface-muted">
+                          {recipe.ayurvedic_benefits || recipe.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {(recipe.dosha_tags || []).map((d) => (
+                        <Badge key={d} tone="neutral">
+                          {d}
+                        </Badge>
+                      ))}
+                      {(recipe.ritucharya_tags || []).map((tag) => (
+                        <Badge key={tag} tone="neutral" mono>
+                          {formatLabel(tag)}
+                        </Badge>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedRecipe({ ...recipe, _isAI: recipe.source === 'ai_generated' })
+                      }
+                      className="btn-secondary w-full mt-auto"
+                    >
+                      View Ingredients &amp; Steps
+                    </button>
+                  </article>
+                );
+              })}
+
+              {!activeSavedTag &&
+                legacyBookmarks.map((item, idx) => {
+                  const itemId = item.log_id || item._id;
+                  const chipList = item.ingredients || [];
+                  const season = item.ritucharya_tag;
+                  return (
+                    <article key={itemId || idx} className="card-flat p-5 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge tone="safe">{item.dosha_used || 'Saved Log'}</Badge>
+                          {season && (
+                            <Badge tone="neutral" mono>
+                              {formatLabel(season)}
+                            </Badge>
+                          )}
+                        </div>
+                        {itemId && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLegacyLog(itemId)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-outline text-label-sm font-label text-on-surface-muted hover:text-risk hover:border-risk/40 transition-colors"
+                          >
+                            <Bookmark className="w-3.5 h-3.5 fill-current" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+                      <h2 className="font-headline text-headline-md text-on-surface">
+                        {item.top_recipe_title ||
+                          item.ai_generated_recipe?.title ||
+                          'Saved Pantry Log'}
+                      </h2>
+                      <div className="flex flex-wrap gap-1.5">
+                        {chipList.map((ing) => (
+                          <span
+                            key={ing}
+                            className="px-2 py-0.5 rounded bg-surface-subtle font-label text-label-sm text-on-surface-muted"
+                          >
+                            {ing}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
           </div>
         )
       ) : (
@@ -543,34 +715,17 @@ export default function AyushPantry() {
             </div>
           )}
 
-          {/* Ritucharya Advice + Save Log Bookmark */}
-          {(ritucharyaAdvice || (currentLogId && isAuthenticated)) && (
-            <section className="card-flat p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex flex-col gap-0.5 min-w-0">
-                {ritucharyaTag && (
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-primary">
-                    {formatLabel(ritucharyaTag)} Season Guidance
-                  </span>
-                )}
-                {ritucharyaAdvice && (
-                  <p className="font-body text-body-sm text-on-surface-muted leading-relaxed">
-                    {ritucharyaAdvice}
-                  </p>
-                )}
-              </div>
-              {currentLogId && isAuthenticated && (
-                <button
-                  type="button"
-                  disabled={togglingBookmark}
-                  onClick={handleToggleCurrentBookmark}
-                  className={`btn-secondary shrink-0 text-label-sm ${
-                    isBookmarked ? 'border-primary text-primary' : ''
-                  }`}
-                >
-                  <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
-                  <span>{isBookmarked ? 'Bookmarked' : 'Bookmark Result'}</span>
-                </button>
+          {/* Ritucharya Season Advice */}
+          {ritucharyaAdvice && (
+            <section className="card-flat p-4 flex flex-col gap-0.5">
+              {ritucharyaTag && (
+                <span className="font-mono text-[11px] uppercase tracking-wider text-primary">
+                  {formatLabel(ritucharyaTag)} Season Guidance
+                </span>
               )}
+              <p className="font-body text-body-sm text-on-surface-muted leading-relaxed">
+                {ritucharyaAdvice}
+              </p>
             </section>
           )}
 
@@ -586,6 +741,8 @@ export default function AyushPantry() {
                 const prepTime = recipe.prep_time_mins ?? recipe.prep_minutes;
                 const tags = recipe.dosha_tags || recipe.dosha_suitability || [];
                 const missingList = recipe.missing_ingredients || [];
+                const key = getRecipeKey(recipe);
+                const saved = Boolean(findSavedEntry(recipe));
                 return (
                   <article
                     key={recipe.id || recipe.slug || recipe._id || idx}
@@ -609,13 +766,28 @@ export default function AyushPantry() {
                           <Badge tone={recipe._isAI ? 'moderate' : 'safe'}>
                             {recipe._isAI ? 'AI Custom' : 'Curated'}
                           </Badge>
+                          {typeof prepTime === 'number' && (
+                            <span className="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-muted tabular-nums ml-1">
+                              <Clock className="w-3.5 h-3.5" />
+                              {prepTime}m
+                            </span>
+                          )}
                         </div>
-                        {typeof prepTime === 'number' && (
-                          <span className="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                            <Clock className="w-3.5 h-3.5" />
-                            {prepTime}m
-                          </span>
-                        )}
+
+                        <button
+                          type="button"
+                          disabled={savingRecipeKey === key}
+                          onClick={(e) => handleToggleRecipeBookmark(recipe, e)}
+                          aria-label={saved ? 'Remove bookmark' : 'Bookmark recipe'}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-label text-label-sm transition-colors ${
+                            saved
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-outline text-on-surface-muted hover:text-primary hover:border-primary'
+                          }`}
+                        >
+                          <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-current' : ''}`} />
+                          <span>{saved ? 'Saved' : 'Save'}</span>
+                        </button>
                       </div>
 
                       <div className="flex flex-col gap-1.5">
@@ -717,14 +889,31 @@ export default function AyushPantry() {
                   {selectedRecipe.title}
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedRecipe(null)}
-                aria-label="Close recipe"
-                className="p-1.5 rounded border border-outline text-on-surface-muted hover:text-on-surface"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingRecipeKey === getRecipeKey(selectedRecipe)}
+                  onClick={(e) => handleToggleRecipeBookmark(selectedRecipe, e)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-label text-label-sm transition-colors ${
+                    findSavedEntry(selectedRecipe)
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-outline text-on-surface-muted hover:text-primary hover:border-primary'
+                  }`}
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${findSavedEntry(selectedRecipe) ? 'fill-current' : ''}`}
+                  />
+                  <span>{findSavedEntry(selectedRecipe) ? 'Saved' : 'Save'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecipe(null)}
+                  aria-label="Close recipe"
+                  className="p-1.5 rounded border border-outline text-on-surface-muted hover:text-on-surface"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {(selectedRecipe.ayurvedic_benefits || selectedRecipe.description) && (

@@ -82,6 +82,15 @@ class UserPublic(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+class GoogleAuthRequest(BaseModel):
+    credential: str | None = Field(default=None, min_length=20)
+    id_token: str | None = Field(default=None, min_length=20)
+    token: str | None = Field(default=None, min_length=20)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    def resolve_token(self) -> str | None:
+        return self.credential or self.id_token or self.token
+
 
 class AuthTokenResponse(BaseModel):
     access_token: str

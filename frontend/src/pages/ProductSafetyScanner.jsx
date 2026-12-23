@@ -165,7 +165,7 @@ export default function ProductSafetyScanner() {
       }
       if (data.product_name && !productName) setProductName(data.product_name);
       if (data.brand_name && !brandName) setBrandName(data.brand_name);
-      toast.success(`Extracted ${extracted.length} ingredient tokens.`);
+      toast.success(`Extracted ${extracted.length} ingredients.`);
     } catch (err) {
       toast.error(err.message || 'OCR extraction failed. Please try again.');
     } finally {
@@ -505,7 +505,7 @@ export default function ProductSafetyScanner() {
                   02 / EXTRACTED INGREDIENTS
                 </span>
                 <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                  {ingredients.length} {ingredients.length === 1 ? 'Token' : 'Tokens'}
+                  {ingredients.length} {ingredients.length === 1 ? 'Ingredient' : 'Ingredients'}
                 </span>
               </div>
 

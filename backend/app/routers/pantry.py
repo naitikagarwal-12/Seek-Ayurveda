@@ -14,6 +14,9 @@ from app.models.pantry import (
     PantryBookmarkItem,
     PantryRecipeRequest,
     PantryRecipeResponse,
+    DeleteRecipeBookmarkResponse, 
+    SaveRecipeBookmarkRequest, 
+    SavedRecipeBookmark
 )
 from app.services.pantry.recipe_service import get_ranked_pantry_recipes
 from app.services.pantry.rules_engine import check_viruddha_ahara, determine_ritucharya
@@ -226,5 +229,127 @@ async def toggle_pantry_bookmark(
     )
     return APIResponse(
         data=BookmarkToggleResponse(log_id=log_id, is_bookmarked=new_state, updated_at=now),
+        meta=MetaInfo(source_tier="db_verified"),
+    )
+
+def _normalize_recipe_key(title: str, explicit_key: str | None = None) -> str:
+    raw = explicit_key or title
+    return re.sub(r"[^a-z0-9]+", "-", raw.lower()).strip("-")[:120]
+
+
+def _serialize_saved_recipe(doc: dict) -> SavedRecipeBookmark:
+    return SavedRecipeBookmark(
+        id=str(doc["_id"]),
+        recipe_key=doc["recipe_key"],
+        title=doc["title"],
+        description=doc.get("description", ""),
+        ayurvedic_benefits=doc.get("ayurvedic_benefits"),
+        meal_type=doc.get("meal_type") or [],
+        dosha_tags=doc.get("dosha_tags") or [],
+        ritucharya_tags=doc.get("ritucharya_tags") or [],
+        matched_ingredients=doc.get("matched_ingredients") or [],
+        missing_ingredients=doc.get("missing_ingredients") or [],
+        prep_time_mins=doc.get("prep_time_mins"),
+        steps=doc.get("steps") or [],
+        source=doc.get("source", "db_verified"),
+        dosha_used=doc.get("dosha_used"),
+        ritucharya_tag=doc.get("ritucharya_tag"),
+        created_at=doc["created_at"],
+    )
+
+
+@router.get("/saved-recipes", response_model=APIResponse[PaginatedData[SavedRecipeBookmark]])
+async def list_saved_recipes(
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=30, ge=1, le=50),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+):
+    query = {"user_id": current_user["_id"]}
+    skip = (page - 1) * limit
+    total = await db.pantry_recipe_bookmarks.count_documents(query)
+    docs = (
+        await db.pantry_recipe_bookmarks.find(query)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    return APIResponse(
+        data=PaginatedData(
+            items=[_serialize_saved_recipe(d) for d in docs],
+            total=total,
+            page=page,
+            limit=limit,
+            has_next=(skip + len(docs)) < total,
+        ),
+        meta=MetaInfo(source_tier="db_verified"),
+    )
+
+
+@router.post(
+    "/saved-recipes",
+    response_model=APIResponse[SavedRecipeBookmark],
+    status_code=status.HTTP_201_CREATED,
+)
+async def save_recipe_bookmark(
+    payload: SaveRecipeBookmarkRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+):
+    recipe_key = _normalize_recipe_key(payload.title, payload.recipe_key)
+    existing = await db.pantry_recipe_bookmarks.find_one(
+        {"user_id": current_user["_id"], "recipe_key": recipe_key}
+    )
+    if existing:
+        return APIResponse(
+            data=_serialize_saved_recipe(existing),
+            meta=MetaInfo(source_tier="db_verified"),
+        )
+
+    now = datetime.now(timezone.utc)
+    doc = {
+        "user_id": current_user["_id"],
+        "recipe_key": recipe_key,
+        "title": payload.title.strip(),
+        "description": payload.description,
+        "ayurvedic_benefits": payload.ayurvedic_benefits,
+        "meal_type": payload.meal_type,
+        "dosha_tags": payload.dosha_tags,
+        "ritucharya_tags": payload.ritucharya_tags,
+        "matched_ingredients": payload.matched_ingredients,
+        "missing_ingredients": payload.missing_ingredients,
+        "prep_time_mins": payload.prep_time_mins,
+        "steps": payload.steps,
+        "source": payload.source,
+        "dosha_used": payload.dosha_used,
+        "ritucharya_tag": payload.ritucharya_tag,
+        "created_at": now,
+    }
+    res = await db.pantry_recipe_bookmarks.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return APIResponse(
+        data=_serialize_saved_recipe(doc),
+        meta=MetaInfo(source_tier="db_verified"),
+    )
+
+
+@router.delete("/saved-recipes/{bookmark_id}", response_model=APIResponse[DeleteRecipeBookmarkResponse])
+async def delete_saved_recipe(
+    bookmark_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+):
+    if not ObjectId.is_valid(bookmark_id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid bookmark_id format.")
+
+    res = await db.pantry_recipe_bookmarks.delete_one(
+        {"_id": ObjectId(bookmark_id), "user_id": current_user["_id"]}
+    )
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Saved recipe not found.")
+
+    return APIResponse(
+        data=DeleteRecipeBookmarkResponse(id=bookmark_id, deleted=True),
         meta=MetaInfo(source_tier="db_verified"),
     )

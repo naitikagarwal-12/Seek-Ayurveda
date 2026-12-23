@@ -59,6 +59,7 @@ async def get_nearby_vaidyas(
         teleconsult_only=teleconsult_only,
         page=page,
         limit=limit,
+        city_hint=city,
     )
     return APIResponse(data=result, meta=MetaInfo(source_tier=source_tier))
 

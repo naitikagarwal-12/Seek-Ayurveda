@@ -5,9 +5,9 @@ import { useTheme } from '../../context/ThemeContext';
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 /**
- * Responsive, seamlessly framed Google OAuth Sign-In button using
- * @react-oauth/google. Measures its container width via ResizeObserver so the
- * Google iframe aligns flush without awkward side padding or double borders.
+ * Responsive Google OAuth Sign-In button using @react-oauth/google.
+ * Measures container width once before mounting so GIS does not re-initialize
+ * on every ResizeObserver tick.
  */
 export default function GoogleSignInButton({
   onCredential,
@@ -17,23 +17,13 @@ export default function GoogleSignInButton({
 }) {
   const { isDark } = useTheme();
   const wrapperRef = useRef(null);
-  const [btnWidth, setBtnWidth] = useState(340);
+  const [btnWidth, setBtnWidth] = useState(null);
 
   useEffect(() => {
     const el = wrapperRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return undefined;
-
-    const update = () => {
-      const measured = Math.floor(el.clientWidth);
-      if (measured > 0) {
-        // Google Identity Services supports button widths between 200 and 400px
-        setBtnWidth(Math.max(220, Math.min(400, measured)));
-      }
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (!el) return;
+    const measured = Math.floor(el.clientWidth || 320);
+    setBtnWidth(Math.max(220, Math.min(400, measured)));
   }, []);
 
   if (!GOOGLE_CLIENT_ID) {
@@ -53,23 +43,25 @@ export default function GoogleSignInButton({
         disabled ? 'opacity-50 pointer-events-none' : ''
       }`}
     >
-      <GoogleLogin
-        key={`${isDark ? 'dark' : 'light'}-${label}-${btnWidth}`}
-        onSuccess={(response) => {
-          if (response?.credential) {
-            onCredential?.(response.credential);
-          } else {
-            onError?.('Google did not return a credential token.');
-          }
-        }}
-        onError={() => onError?.('Google Sign-In was cancelled or failed.')}
-        theme={isDark ? 'filled_black' : 'outline'}
-        size="large"
-        shape="rectangular"
-        text={label}
-        width={String(btnWidth)}
-        useOneTap={false}
-      />
+      {btnWidth !== null && (
+        <GoogleLogin
+          key={`${isDark ? 'dark' : 'light'}-${label}`}
+          onSuccess={(response) => {
+            if (response?.credential) {
+              onCredential?.(response.credential);
+            } else {
+              onError?.('Google did not return a credential token.');
+            }
+          }}
+          onError={() => onError?.('Google Sign-In was cancelled or failed.')}
+          theme={isDark ? 'filled_black' : 'outline'}
+          size="large"
+          shape="rectangular"
+          text={label}
+          width={String(btnWidth)}
+          useOneTap={false}
+        />
+      )}
     </div>
   );
 }
