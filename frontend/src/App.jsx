@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { healthApi } from './api/endpoints';
 import { ThemeProvider } from './context/ThemeContext';
@@ -18,6 +18,7 @@ import VaidyaLocator from './pages/VaidyaLocator';
 import InformationHub from './pages/InformationHub';
 import AyurSaathiBookmarks from './pages/AyurSaathiBookmarks';
 import ContactSupport from './pages/ContactSupport';
+import NotFoundPage from './pages/NotFoundPage';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
@@ -44,26 +45,19 @@ function AppRoutes() {
       <Route path="/login" element={<AuthPage initialMode="login" />} />
       <Route path="/signup" element={<AuthPage initialMode="signup" />} />
 
-      {/* Main editorial app shell */}
-      <Route
-        path="/*"
-        element={
-          <AppLayout>
-            <Routes>
-              <Route path="/" element={<LandingHome />} />
-              <Route path="/profile" element={<AuthDoshaProfile />} />
-              <Route path="/dosha-quiz" element={<AuthDoshaProfile defaultTab="quiz" />} />
-              <Route path="/scanner" element={<ProductSafetyScanner />} />
-              <Route path="/pantry" element={<AyushPantry />} />
-              <Route path="/vaidyas" element={<VaidyaLocator />} />
-              <Route path="/info-hub" element={<InformationHub />} />
-              <Route path="/ayursaathi" element={<AyurSaathiBookmarks />} />
-              <Route path="/contact" element={<ContactSupport />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </AppLayout>
-        }
-      />
+      {/* Main editorial app shell routes */}
+      <Route path="/" element={<AppLayout><LandingHome /></AppLayout>} />
+      <Route path="/profile" element={<AppLayout><AuthDoshaProfile /></AppLayout>} />
+      <Route path="/dosha-quiz" element={<AppLayout><AuthDoshaProfile defaultTab="quiz" /></AppLayout>} />
+      <Route path="/scanner" element={<AppLayout><ProductSafetyScanner /></AppLayout>} />
+      <Route path="/pantry" element={<AppLayout><AyushPantry /></AppLayout>} />
+      <Route path="/vaidyas" element={<AppLayout><VaidyaLocator /></AppLayout>} />
+      <Route path="/info-hub" element={<AppLayout><InformationHub /></AppLayout>} />
+      <Route path="/ayursaathi" element={<AppLayout><AyurSaathiBookmarks /></AppLayout>} />
+      <Route path="/contact" element={<AppLayout><ContactSupport /></AppLayout>} />
+
+      {/* Full-screen green 404 fallback for any unknown route */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
