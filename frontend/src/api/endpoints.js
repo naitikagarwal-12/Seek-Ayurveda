@@ -102,3 +102,21 @@ export const contactApi = {
     return body;
   },
 };
+
+/**
+ * Admin Panel (RBAC-protected: requires user.role === 'admin')
+ */
+export const adminApi = {
+  overview: () => apiClient.get('/api/v1/admin/overview'),
+  vaidyas: (params = {}) => apiClient.get('/api/v1/admin/vaidyas', { params }),
+  verifyVaidya: (id, payload) => apiClient.patch(`/api/v1/admin/vaidyas/${id}/verify`, payload),
+  deleteVaidya: (id) => apiClient.delete(`/api/v1/admin/vaidyas/${id}`),
+  ingredients: (params = {}) => apiClient.get('/api/v1/admin/ingredients', { params }),
+  moderateIngredient: (id, payload) => apiClient.patch(`/api/v1/admin/ingredients/${id}`, payload),
+  users: (params = {}) => apiClient.get('/api/v1/admin/users', { params }),
+  updateUserRole: (id, role) => apiClient.patch(`/api/v1/admin/users/${id}/role`, { role }),
+  infoHubStatus: () => apiClient.get('/api/v1/admin/info-hub/status'),
+  triggerInfoHubSync: (params = {}) =>
+    apiClient.post('/api/v1/admin/info-hub/sync', null, { params, timeout: 90000 }),
+  recentScans: (params = {}) => apiClient.get('/api/v1/admin/scans/recent', { params }),
+};

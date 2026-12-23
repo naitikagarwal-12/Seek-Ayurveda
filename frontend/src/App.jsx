@@ -19,6 +19,14 @@ import InformationHub from './pages/InformationHub';
 import AyurSaathiBookmarks from './pages/AyurSaathiBookmarks';
 import ContactSupport from './pages/ContactSupport';
 import NotFoundPage from './pages/NotFoundPage';
+import AdminRoute from './components/admin/AdminRoute';
+import AdminLayout from './components/admin/AdminLayout';
+import AdminLogin from './pages/admin/AdminLogin';
+import AdminOverview from './pages/admin/AdminOverview';
+import AdminVaidyas from './pages/admin/AdminVaidyas';
+import AdminIngredients from './pages/admin/AdminIngredients';
+import AdminUsers from './pages/admin/AdminUsers';
+import AdminInfoHub from './pages/admin/AdminInfoHub';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
@@ -55,6 +63,23 @@ function AppRoutes() {
       <Route path="/info-hub" element={<AppLayout><InformationHub /></AppLayout>} />
       <Route path="/ayursaathi" element={<AppLayout><AyurSaathiBookmarks /></AppLayout>} />
       <Route path="/contact" element={<AppLayout><ContactSupport /></AppLayout>} />
+
+      {/* Dedicated Admin Panel route tree */}
+      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }
+      >
+        <Route index element={<AdminOverview />} />
+        <Route path="vaidyas" element={<AdminVaidyas />} />
+        <Route path="ingredients" element={<AdminIngredients />} />
+        <Route path="users" element={<AdminUsers />} />
+        <Route path="info-hub" element={<AdminInfoHub />} />
+      </Route>
 
       {/* Full-screen green 404 fallback for any unknown route */}
       <Route path="*" element={<NotFoundPage />} />
