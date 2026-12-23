@@ -29,6 +29,7 @@ export default function VaidyaLocator() {
 
   const [query, setQuery] = useState('');
   const [coords, setCoords] = useState(null); // { lat, lng }
+  const [locating, setLocating] = useState(false);
   const [liveTracking, setLiveTracking] = useState(false);
   const watchIdRef = useRef(null);
   const [specialization, setSpecialization] = useState('');
@@ -80,13 +81,13 @@ export default function VaidyaLocator() {
   }, []);
 
   const searchVaidyas = useCallback(
-    async (targetPage = 1, overrideCoords = coords) => {
+    async (targetPage = 1, overrideCoords = coords, overrideTeleconsult = teleconsultOnly) => {
       setLoading(true);
       setError(null);
       try {
         const params = {
           radius_km: radiusKm,
-          teleconsult_only: teleconsultOnly || undefined,
+          teleconsult_only: overrideTeleconsult || undefined,
           specialization: specialization || undefined,
           page: targetPage,
         };
@@ -137,18 +138,35 @@ export default function VaidyaLocator() {
       toast.warning('Geolocation is not supported in this browser.');
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const next = {
           lat: Number(pos.coords.latitude.toFixed(5)),
           lng: Number(pos.coords.longitude.toFixed(5)),
         };
+        setLocating(false);
+        if (next.lat < 6 || next.lat > 38 || next.lng < 68 || next.lng > 98) {
+          toast.warning('Detected GPS is outside India. Enter an Indian city or pincode instead.');
+          return;
+        }
         setCoords(next);
         setQuery('');
-        searchVaidyas(1, next);
+        setTeleconsultOnly(false);
+        toast.success(`Searching live clinics near ${next.lat}, ${next.lng}`);
+        searchVaidyas(1, next, false);
       },
-      () => toast.error('Location access denied. Search by city or pincode instead.'),
-      { timeout: 10000 }
+      (geoErr) => {
+        setLocating(false);
+        const msg =
+          geoErr?.code === 1
+            ? 'Location permission denied. Allow GPS in browser settings or search by city.'
+            : geoErr?.code === 3
+            ? 'GPS lookup timed out. Try again or enter your city/pincode.'
+            : 'Unable to detect location. Search by city or pincode instead.';
+        toast.error(msg);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
   };
 
@@ -388,7 +406,7 @@ export default function VaidyaLocator() {
 
                     <div className="pt-3 border-t border-outline flex flex-wrap items-center justify-between gap-2 text-body-sm text-on-surface-muted">
                       <span>
-                        {[v.address?.city, v.address?.state, v.contact?.timings]
+                        {[v.address?.line1, v.address?.city, v.address?.state, v.contact?.timings]
                           .filter(Boolean)
                           .join(' • ')}
                       </span>
@@ -519,7 +537,7 @@ export default function VaidyaLocator() {
             </select>
 
             <div className="col-span-2 sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <label className="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface cursor-pointer">
                   <input
                     type="checkbox"
@@ -531,12 +549,27 @@ export default function VaidyaLocator() {
                 </label>
                 <button
                   type="button"
+                  disabled={locating}
                   onClick={handleUseLocation}
-                  className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline"
+                  className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline disabled:opacity-50"
                 >
-                  <LocateFixed className="w-3.5 h-3.5" />
-                  <span>Use GPS</span>
+                  <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-pulse' : ''}`} />
+                  <span>{locating ? 'Locating...' : coords ? 'Refresh GPS' : 'Use GPS'}</span>
                 </button>
+                {coords && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoords(null);
+                      searchVaidyas(1, null);
+                    }}
+                    title="Clear GPS filter"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-safe-tint text-safe font-mono text-[11px]"
+                  >
+                    <span>GPS: {coords.lat}, {coords.lng}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
               </div>
               <button type="submit" className="btn-primary py-1 px-3 text-label-sm">
                 Search
