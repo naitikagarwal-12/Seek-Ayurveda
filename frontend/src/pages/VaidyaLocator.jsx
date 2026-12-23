@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MapPin,
   Search,
@@ -7,6 +7,7 @@ import {
   X,
   Phone,
   Globe,
+  Navigation,
   ChevronLeft,
   ChevronRight,
   Video,
@@ -18,6 +19,7 @@ import { useToast } from '../context/ToastContext';
 import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
+import VaidyaGoogleMap from '../components/vaidyas/VaidyaGoogleMap';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { extractArray, extractPagination, formatLabel } from '../utils/format';
 
@@ -27,6 +29,8 @@ export default function VaidyaLocator() {
 
   const [query, setQuery] = useState('');
   const [coords, setCoords] = useState(null); // { lat, lng }
+  const [liveTracking, setLiveTracking] = useState(false);
+  const watchIdRef = useRef(null);
   const [specialization, setSpecialization] = useState('');
   const [radiusKm, setRadiusKm] = useState(15);
   const [teleconsultOnly, setTeleconsultOnly] = useState(false);
@@ -148,32 +152,49 @@ export default function VaidyaLocator() {
     );
   };
 
-  // Normalize GeoJSON [lng, lat] points onto our architectural SVG map grid
-  const mapPins = useMemo(() => {
-    const valid = vaidyas.filter(
-      (v) =>
-        Array.isArray(v.location?.coordinates) &&
-        v.location.coordinates.length === 2 &&
-        typeof v.location.coordinates[0] === 'number' &&
-        typeof v.location.coordinates[1] === 'number'
-    );
-    if (valid.length === 0) return [];
-    const lngs = valid.map((v) => v.location.coordinates[0]);
-    const lats = valid.map((v) => v.location.coordinates[1]);
-    const minLng = Math.min(...lngs);
-    const maxLng = Math.max(...lngs);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats);
-    const spanLng = maxLng - minLng || 0.1;
-    const spanLat = maxLat - minLat || 0.1;
+  const stopLiveTracking = useCallback(() => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setLiveTracking(false);
+  }, []);
 
-    return valid.map((v) => {
-      const [vLng, vLat] = v.location.coordinates;
-      const xPct = valid.length === 1 ? 50 : 14 + ((vLng - minLng) / spanLng) * 72;
-      const yPct = valid.length === 1 ? 55 : 28 + (1 - (vLat - minLat) / spanLat) * 56;
-      return { vaidya: v, xPct, yPct };
-    });
-  }, [vaidyas]);
+  const handleToggleLiveTracking = useCallback(() => {
+    if (liveTracking) {
+      stopLiveTracking();
+      toast.info('Live location tracking paused.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      toast.warning('Geolocation is not supported in this browser.');
+      return;
+    }
+    setLiveTracking(true);
+    let initialSearched = false;
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const next = {
+          lat: Number(pos.coords.latitude.toFixed(5)),
+          lng: Number(pos.coords.longitude.toFixed(5)),
+        };
+        setCoords(next);
+        if (!initialSearched) {
+          initialSearched = true;
+          setQuery('');
+          searchVaidyas(1, next);
+          toast.success('Real-time GPS tracking active.');
+        }
+      },
+      () => {
+        stopLiveTracking();
+        toast.error('Location access denied. Search by city or pincode instead.');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  }, [liveTracking, stopLiveTracking, searchVaidyas, toast]);
+
+  useEffect(() => () => stopLiveTracking(), [stopLiveTracking]);
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
@@ -378,7 +399,7 @@ export default function VaidyaLocator() {
                       )}
                     </div>
 
-                    {(v.contact?.phone || v.contact?.website) && (
+                    {(v.contact?.phone || v.contact?.website || (Array.isArray(v.location?.coordinates) && v.location.coordinates.length === 2)) && (
                       <div className="flex flex-wrap items-center gap-4 text-label-sm font-label">
                         {v.contact?.phone && (
                           <a
@@ -400,6 +421,18 @@ export default function VaidyaLocator() {
                           >
                             <Globe className="w-3.5 h-3.5" />
                             <span>Website</span>
+                          </a>
+                        )}
+                        {Array.isArray(v.location?.coordinates) && v.location.coordinates.length === 2 && (
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${v.location.coordinates[1]},${v.location.coordinates[0]}${coords ? `&origin=${coords.lat},${coords.lng}` : ''}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                          >
+                            <Navigation className="w-3.5 h-3.5" />
+                            <span>Directions</span>
                           </a>
                         )}
                       </div>
@@ -511,83 +544,16 @@ export default function VaidyaLocator() {
             </div>
           </form>
 
-          {/* Architectural Grid */}
-          <svg
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            viewBox="0 0 500 460"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 100 H500 M0 200 H500 M0 300 H500 M0 400 H500 M100 0 V460 M200 0 V460 M300 0 V460 M400 0 V460"
-              stroke="currentColor"
-              className="text-outline"
-              strokeWidth="1"
-            />
-            <circle
-              cx="250"
-              cy="255"
-              r="115"
-              stroke="currentColor"
-              className="text-primary"
-              strokeOpacity="0.22"
-              strokeWidth="1"
-            />
-            <circle
-              cx="250"
-              cy="255"
-              r="175"
-              stroke="currentColor"
-              className="text-primary"
-              strokeOpacity="0.12"
-              strokeWidth="1"
-            />
-          </svg>
-
-          {/* Dynamic GeoJSON Pins */}
-          <div className="relative z-10 flex-1 min-h-[300px]">
-            {mapPins.length === 0 ? (
-              <div className="h-full flex items-center justify-center pt-10">
-                <span className="px-3 py-1.5 rounded bg-surface-card/90 border border-outline font-mono text-mono-sm text-on-surface-muted">
-                  {loading ? 'Mapping coordinates...' : 'No geolocated pins for this search'}
-                </span>
-              </div>
-            ) : (
-              mapPins.map(({ vaidya, xPct, yPct }) => {
-                const vid = vaidya.id || vaidya._id || vaidya.external_id;
-                const isSelected = vid === selectedId;
-                return (
-                  <button
-                    key={vid}
-                    type="button"
-                    onClick={() => setSelectedId(vid)}
-                    style={{ left: `${xPct}%`, top: `${yPct}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 transition-transform ${
-                      isSelected ? 'z-20 scale-105' : 'z-10 hover:scale-105'
-                    }`}
-                  >
-                    <span
-                      className={`px-2 py-0.5 rounded font-mono text-[11px] max-w-[140px] sm:max-w-none truncate whitespace-nowrap border ${
-                        isSelected
-                          ? 'bg-primary text-on-primary border-primary'
-                          : 'bg-surface-card text-on-surface border-outline'
-                      }`}
-                    >
-                      {vaidya.name?.split(' ').slice(0, 3).join(' ')}
-                      {typeof vaidya.consultation_fee_inr === 'number'
-                        ? ` • ₹${vaidya.consultation_fee_inr}`
-                        : ''}
-                    </span>
-                    <span
-                      className={`w-3 h-3 rounded-full border-2 border-surface-card ${
-                        isSelected ? 'bg-secondary' : 'bg-primary'
-                      }`}
-                    />
-                  </button>
-                );
-              })
-            )}
-          </div>
+          {/* Live Real-Time Google Maps View */}
+          <VaidyaGoogleMap
+            vaidyas={vaidyas}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            userCoords={coords}
+            liveTracking={liveTracking}
+            onToggleLiveTracking={handleToggleLiveTracking}
+            loading={loading}
+          />
         </div>
       </div>
 
