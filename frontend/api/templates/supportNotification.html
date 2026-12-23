@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <title>New Support Ticket — {{TICKET_ID}}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F7F5F0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif;color:#161917;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#F7F5F0;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E4E0D8;border-radius:10px;overflow:hidden;">
+            <!-- Header Banner -->
+            <tr>
+              <td style="background-color:#14533B;padding:20px 28px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                  <tr>
+                    <td style="color:#FFFFFF;font-size:20px;font-weight:600;letter-spacing:-0.3px;">
+                      seek<span style="color:#34D399;">Ayurveda</span>
+                    </td>
+                    <td align="right" style="color:#E6F6EE;font-family:'Courier New',monospace;font-size:12px;">
+                      INTERNAL SUPPORT TICKET
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Content -->
+            <tr>
+              <td style="padding:28px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                  <tr>
+                    <td style="padding-bottom:14px;">
+                      <span style="display:inline-block;padding:4px 10px;border-radius:4px;background-color:#FEF3C7;color:#B45309;font-size:12px;font-weight:600;">
+                        {{CATEGORY}}
+                      </span>
+                      <span style="display:inline-block;margin-left:8px;padding:4px 10px;border-radius:4px;background-color:#EFECE4;color:#14533B;font-family:'Courier New',monospace;font-size:12px;">
+                        {{TICKET_ID}}
+                      </span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="font-size:22px;font-weight:600;line-height:28px;color:#161917;padding-bottom:16px;">
+                      {{SUBJECT}}
+                    </td>
+                  </tr>
+                  <!-- Sender metadata table -->
+                  <tr>
+                    <td style="padding-bottom:20px;">
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#F7F5F0;border:1px solid #E4E0D8;border-radius:6px;">
+                        <tr>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;color:#5A605B;width:130px;">Sender Name</td>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;font-weight:600;color:#161917;">{{FULL_NAME}}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;color:#5A605B;">Reply-To Email</td>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;">
+                            <a href="mailto:{{EMAIL}}" style="color:#14533B;text-decoration:none;font-family:'Courier New',monospace;">{{EMAIL}}</a>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;color:#5A605B;">Submitted At</td>
+                          <td style="padding:12px 16px;border-bottom:1px solid #E4E0D8;font-size:13px;font-family:'Courier New',monospace;color:#161917;">{{TIMESTAMP}}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:12px 16px;font-size:13px;color:#5A605B;">Attachment</td>
+                          <td style="padding:12px 16px;font-size:13px;color:#161917;">{{ATTACHMENT_NOTE}}</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <!-- Message body -->
+                  <tr>
+                    <td style="font-size:12px;font-family:'Courier New',monospace;color:#5A605B;padding-bottom:8px;letter-spacing:0.4px;">
+                      USER MESSAGE
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="background-color:#FFFFFF;border:1px solid #E4E0D8;border-left:3px solid #14533B;border-radius:4px;padding:16px;font-size:14px;line-height:22px;color:#161917;white-space:pre-line;">
+                      {{MESSAGE}}
+                    </td>
+                  </tr>
+                  <!-- Reply button -->
+                  <tr>
+                    <td style="padding-top:24px;">
+                      <a href="mailto:{{EMAIL}}?subject=Re:%20[{{TICKET_ID}}]%20{{SUBJECT_ENCODED}}" style="display:inline-block;padding:10px 20px;border-radius:6px;background-color:#14533B;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:500;">
+                        Reply to {{FULL_NAME}}
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td style="background-color:#EFECE4;padding:16px 28px;border-top:1px solid #E4E0D8;font-size:12px;color:#5A605B;">
+                Dispatched automatically by seekAyurveda Nodemailer Support Service &bull; {{APP_PUBLIC_URL}}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
