@@ -91,3 +91,15 @@ async def get_optional_user(
     except HTTPException:
         return None
     return await _fetch_user_by_id(user_id, db)
+
+
+async def require_admin(
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    """RBAC dependency restricting routes exclusively to role == 'admin'."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator privileges required.",
+        )
+    return current_user
