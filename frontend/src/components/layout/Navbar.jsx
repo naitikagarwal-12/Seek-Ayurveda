@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Sun, Moon, Menu, X } from 'lucide-react';
+import { Sun, Moon, Menu } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import SiteSidebar from './SiteSidebar';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
@@ -213,82 +214,8 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Mobile Slide-Over Drawer */}
-      <div
-        aria-hidden={!mobileOpen}
-        className={`md:hidden fixed inset-0 z-50 transition-opacity duration-300 ${
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-      >
-        <div
-          onClick={() => setMobileOpen(false)}
-          className="absolute inset-0 bg-black/45 backdrop-blur-sm"
-        />
-        <aside
-          className={`absolute top-0 right-0 bottom-0 w-72 max-w-[82vw] bg-surface-card border-l border-outline p-5 flex flex-col justify-between transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            mobileOpen ? 'translate-x-0' : 'translate-x-full'
-          }`}
-        >
-          <div className="flex flex-col gap-5">
-            <div className="flex items-center justify-between border-b border-outline pb-3.5">
-              <span className="font-headline text-title-lg font-semibold text-on-surface">
-                Seek<span className="text-primary">Ayurveda</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                aria-label="Close navigation menu"
-                className="w-8 h-8 rounded-full border border-outline flex items-center justify-center text-on-surface-muted hover:text-on-surface"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <nav className="flex flex-col gap-1">
-              {NAV_ITEMS.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) =>
-                    `px-3.5 py-2.5 rounded-lg font-label text-label-lg transition-colors ${
-                      isActive
-                        ? 'bg-surface-subtle text-primary font-semibold'
-                        : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-              <NavLink
-                to="/ayursaathi"
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) =>
-                  `px-3.5 py-2.5 rounded-lg font-label text-label-lg transition-colors ${
-                    isActive
-                      ? 'bg-surface-subtle text-primary font-semibold'
-                      : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle'
-                  }`
-                }
-              >
-                Bookmarks &amp; AyurSaathi
-              </NavLink>
-            </nav>
-          </div>
-
-          <div className="flex flex-col gap-2.5 pt-4 border-t border-outline">
-            <Link
-              to={isAuthenticated ? '/profile' : '/auth'}
-              onClick={() => setMobileOpen(false)}
-              className="btn-primary w-full rounded-full py-2.5"
-            >
-              {isAuthenticated ? doshaLabel || user?.full_name || 'Account Profile' : 'Sign In / Create Account'}
-            </Link>
-          </div>
-        </aside>
-      </div>
+      {/* Modular Botanical-Themed Slide-Over Sidebar */}
+      <SiteSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
     </>
   );
 }
