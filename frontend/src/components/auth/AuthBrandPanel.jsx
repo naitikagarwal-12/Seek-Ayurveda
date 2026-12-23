@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScanLine, Leaf, Stethoscope } from 'lucide-react';
+import StarFieldCanvas from '../three/StarFieldCanvas';
 
 const FEATURE_HIGHLIGHTS = [
   {
@@ -47,17 +48,20 @@ export default function AuthBrandPanel() {
       aria-label="SeekAyurveda Overview"
       className="hidden lg:flex relative w-full h-full min-h-screen lg:sticky lg:top-0 lg:h-screen overflow-hidden items-center justify-center px-12 xl:px-16 py-14 z-20"
       style={{
-        background: 'linear-gradient(180deg, #16382C 0%, #102B22 52%, #081712 100%)',
+        background: 'linear-gradient(180deg, #275C4A 0%, #1E4A3B 54%, #15362B 100%)',
       }}
     >
-      {/* Subtle Dark-Mode depth intensification matching SiteFooter */}
+      {/* Rich, cohesive Dark-Mode obsidian-pine surface contrasting cleanly against #16201C */}
       <div
         aria-hidden="true"
         className="hidden dark:block absolute inset-0 pointer-events-none"
         style={{
-          background: 'linear-gradient(180deg, #0D1F18 0%, #081712 58%, #040D0A 100%)',
+          background: 'linear-gradient(180deg, #10241D 0%, #0B1914 56%, #07110E 100%)',
         }}
       />
+
+      {/* Same ambient starfield animation used in the footer */}
+      <StarFieldCanvas variant="dark" />
 
       {/* Very faint botanical spiral contour arcs & corner floating rings */}
       <svg
@@ -108,17 +112,17 @@ export default function AuthBrandPanel() {
         />
       </svg>
 
-      {/* Soft warm radial glow behind headline */}
+      {/* Soft warm radial glow behind headline (adapts to subtle emerald-gold in dark mode) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[360px] rounded-full blur-3xl opacity-20"
+        className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 w-[520px] h-[360px] rounded-full blur-3xl opacity-20 dark:opacity-15"
         style={{ background: 'radial-gradient(circle, #D9B76E 0%, transparent 70%)' }}
       />
 
       {/* Seam hairline */}
       <div
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-px bg-white/10 pointer-events-none"
+        className="absolute inset-y-0 left-0 w-px bg-white/10 dark:bg-white/12 pointer-events-none"
       />
 
       {/* Content Stack */}
@@ -144,7 +148,7 @@ export default function AuthBrandPanel() {
         </header>
 
         {/* 3 Modular Feature Highlight Rows inside a glassy frosted tile */}
-        <div className="rounded-2xl p-6 sm:p-7 bg-white/[0.07] backdrop-blur-xl border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_18px_44px_-22px_rgba(0,0,0,0.48)] flex flex-col divide-y divide-white/10">
+        <div className="rounded-2xl p-6 sm:p-7 bg-white/[0.08] dark:bg-[#13241E]/55 backdrop-blur-xl border border-white/15 dark:border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_18px_44px_-22px_rgba(0,0,0,0.48)] dark:shadow-[inset_0_1px_0_rgba(110,231,183,0.12),0_22px_48px_-22px_rgba(0,0,0,0.7)] flex flex-col divide-y divide-white/10">
           {FEATURE_HIGHLIGHTS.map((item, idx) => {
             const Icon = item.icon;
             return (
@@ -154,14 +158,14 @@ export default function AuthBrandPanel() {
                   idx === 0 ? 'pb-5' : idx === FEATURE_HIGHLIGHTS.length - 1 ? 'pt-5' : 'py-5'
                 }`}
               >
-                <div className="w-12 h-12 rounded-xl bg-[#F3F6F3] dark:bg-[#E7EEE9] text-[#14533B] border border-white/40 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-[#F3F6F3] dark:bg-[#1B332A] text-[#14533B] dark:text-[#6EE7B7] border border-white/40 dark:border-[#6EE7B7]/25 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.4)] flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" strokeWidth={1.75} />
                 </div>
                 <div className="flex flex-col gap-1 pt-0.5">
                   <h3 className="font-title text-[15.5px] font-semibold text-[#F4F1DE] tracking-[-0.01em]">
                     {item.title}
                   </h3>
-                  <p className="font-body text-[13px] leading-[1.6] text-[#B7CEC3]">
+                  <p className="font-body text-[13px] leading-[1.6] text-[#C6DCD2] dark:text-[#A6B5AD]">
                     {item.desc}
                   </p>
                 </div>
