@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import AuthBrandPanel from '../components/auth/AuthBrandPanel';
 import AuthForm from '../components/auth/AuthForm';
+import { validateAuthField } from '../utils/validation';
 import {
   ForgotPasswordModal,
   PrivacyModal,
@@ -62,20 +63,7 @@ export default function AuthPage({ initialMode = 'login' }) {
     return () => ctx.revert();
   }, [mode]);
 
-  const validateField = (field, value) => {
-    const val = String(value || '').trim();
-    if (field === 'fullName' && !isLogin && val.length < 2) {
-      return 'Please enter your full name.';
-    }
-    if (field === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-      return 'Enter a valid email address.';
-    }
-    if (field === 'password') {
-      if (!value) return 'Password is required.';
-      if (!isLogin && value.length < 8) return 'Password must be at least 8 characters.';
-    }
-    return '';
-  };
+  const validateField = (field, value) => validateAuthField(field, value, { isLogin });
 
   const handleFieldChange = (field, setter) => (val) => {
     setter(val);

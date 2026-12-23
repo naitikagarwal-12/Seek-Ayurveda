@@ -1,19 +1,6 @@
 import React, { useMemo } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
-
-function getPasswordStrength(value) {
-  if (!value) return { score: 0, label: '', color: 'bg-outline' };
-  let score = 0;
-  if (value.length >= 8) score += 1;
-  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
-  if (/\d/.test(value)) score += 1;
-  if (/[^A-Za-z0-9]/.test(value)) score += 1;
-
-  if (score <= 1) return { score: 1, label: 'Weak', color: 'bg-risk' };
-  if (score === 2) return { score: 2, label: 'Fair', color: 'bg-caution' };
-  if (score === 3) return { score: 3, label: 'Good', color: 'bg-moderate' };
-  return { score: 4, label: 'Strong', color: 'bg-safe' };
-}
+import { Eye, EyeOff, Check, Circle } from 'lucide-react';
+import { evaluatePassword } from '../../utils/validation';
 
 export default function PasswordInput({
   id = 'auth-password-input',
@@ -29,7 +16,10 @@ export default function PasswordInput({
   headerAction = null,
 }) {
   const [visible, setVisible] = React.useState(false);
-  const strength = useMemo(() => (showStrength ? getPasswordStrength(value) : null), [showStrength, value]);
+  const evaluation = useMemo(
+    () => (showStrength ? evaluatePassword(value) : null),
+    [showStrength, value]
+  );
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -46,13 +36,14 @@ export default function PasswordInput({
           type={visible ? 'text' : 'password'}
           required
           minLength={minLength}
+          maxLength={128}
           autoComplete={autoComplete}
           value={value}
           onChange={onChange}
           onBlur={onBlur}
           placeholder={placeholder}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : showStrength ? `${id}-rules` : undefined}
           className={`input-clinical pl-3.5 pr-10 py-2.5 text-body-md rounded-lg ${
             error ? 'border-risk focus:border-risk focus:shadow-[0_0_0_1px_var(--color-risk)]' : ''
           }`}
@@ -73,21 +64,44 @@ export default function PasswordInput({
         </span>
       )}
 
-      {showStrength && value.length > 0 && strength && (
-        <div className="flex items-center gap-2 pt-0.5" aria-live="polite">
-          <div className="flex-1 grid grid-cols-4 gap-1">
-            {[1, 2, 3, 4].map((seg) => (
-              <span
-                key={seg}
-                className={`h-1 rounded-full transition-colors duration-200 ${
-                  seg <= strength.score ? strength.color : 'bg-outline'
-                }`}
-              />
-            ))}
+      {showStrength && value.length > 0 && evaluation && (
+        <div className="flex flex-col gap-2 pt-1" aria-live="polite">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 grid grid-cols-4 gap-1">
+              {[1, 2, 3, 4].map((seg) => (
+                <span
+                  key={seg}
+                  className={`h-1 rounded-full transition-colors duration-200 ${
+                    seg <= evaluation.score ? evaluation.color : 'bg-outline'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="font-mono text-[11px] text-on-surface-muted w-12 text-right">
+              {evaluation.label}
+            </span>
           </div>
-          <span className="font-mono text-[11px] text-on-surface-muted w-12 text-right">
-            {strength.label}
-          </span>
+
+          <ul
+            id={`${id}-rules`}
+            className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5 text-[11.5px] font-body"
+          >
+            {evaluation.results.map((rule) => (
+              <li
+                key={rule.id}
+                className={`inline-flex items-center gap-1.5 transition-colors ${
+                  rule.passed ? 'text-safe' : 'text-on-surface-muted'
+                }`}
+              >
+                {rule.passed ? (
+                  <Check className="w-3 h-3 shrink-0" strokeWidth={2.5} />
+                ) : (
+                  <Circle className="w-2.5 h-2.5 shrink-0 opacity-60" />
+                )}
+                <span>{rule.label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
