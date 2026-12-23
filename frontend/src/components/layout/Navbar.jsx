@@ -72,11 +72,11 @@ export default function Navbar() {
         <div
           className={`pointer-events-auto border-none outline-none ring-0 flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             scrolled
-              ? `w-full max-w-[780px] rounded-full px-3 sm:px-4 lg:px-5 py-2 gap-1.5 sm:gap-2 lg:gap-3 ${
+              ? `w-full max-w-[820px] rounded-full px-3 sm:px-4 lg:px-5 py-2 gap-1.5 sm:gap-2 lg:gap-3 ${
                   overDarkHero ? 'nav-glass-hero' : 'nav-glass'
                 }`
               : overDarkHero
-                ? 'w-full max-w-full rounded-none px-4 sm:px-6 lg:px-12 xl:px-16 py-3.5 sm:py-4 bg-gradient-to-b from-[#0E221B]/48 to-transparent gap-3 sm:gap-4'
+                ? 'w-full max-w-full rounded-none px-4 sm:px-6 lg:px-12 xl:px-16 py-3.5 sm:py-4 bg-gradient-to-b from-[#0E221B]/60 to-transparent gap-3 sm:gap-4'
                 : 'w-full max-w-full rounded-none px-4 sm:px-6 lg:px-12 xl:px-16 py-3.5 nav-glass gap-3 sm:gap-4'
           }`}
         >
@@ -90,7 +90,7 @@ export default function Navbar() {
                 scrolled ? 'w-7 h-7' : 'w-8 h-8'
               } ${
                 overDarkHero
-                  ? 'bg-[#F4F1DE]/12 text-[#FBF6D8] backdrop-blur-sm'
+                  ? 'bg-white/15 text-[#FBF6D8] backdrop-blur-sm'
                   : 'bg-primary text-on-primary'
               }`}
             >
@@ -116,7 +116,7 @@ export default function Navbar() {
           {/* Desktop Nav Links */}
           <nav
             aria-label="Primary Navigation"
-            className={`hidden md:flex items-center transition-all duration-500 ${
+            className={`hidden md:flex items-center min-w-0 transition-all duration-500 ${
               scrolled ? 'gap-0 lg:gap-0.5' : 'gap-0.5 lg:gap-1.5'
             }`}
           >
@@ -126,18 +126,18 @@ export default function Navbar() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-full font-label whitespace-nowrap will-change-transform transition-[background-color,color,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
+                  `rounded-full font-label whitespace-nowrap shrink-0 will-change-transform transition-[background-color,color,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
                     scrolled
-                      ? 'px-2 lg:px-2.5 py-1 text-[12px] lg:text-[12.5px]'
+                      ? 'px-1.5 lg:px-2.5 py-1 text-[11.5px] lg:text-[12.5px]'
                       : 'px-2.5 lg:px-3 py-1.5 text-[12.5px] lg:text-[13px]'
                   } ${
                     isActive
                       ? overDarkHero
-                        ? 'bg-white/15 text-[#FBF6D8] font-medium'
+                        ? 'bg-white/20 text-[#FBF6D8] font-medium'
                         : 'bg-surface-subtle text-primary font-semibold'
                       : overDarkHero
-                        ? 'text-[#E3ECE8]/85 hover:text-white hover:bg-white/12'
-                        : 'text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle/90'
+                        ? 'text-[#F1F6F3] hover:text-white hover:bg-white/15'
+                        : 'text-on-surface hover:text-primary hover:bg-surface-subtle'
                   }`
                 }
               >
@@ -156,8 +156,8 @@ export default function Navbar() {
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/10 text-[#FBF6D8] hover:bg-white/20'
-                  : 'bg-surface-card/70 text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle'
+                  ? 'bg-white/15 text-[#FBF6D8] hover:bg-white/25'
+                  : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
               }`}
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -170,7 +170,7 @@ export default function Navbar() {
               } ${
                 overDarkHero
                   ? 'bg-[#FBF6D8] text-[#143B2E] hover:bg-white'
-                  : 'bg-primary text-on-primary hover:opacity-92'
+                  : 'bg-primary text-on-primary hover:opacity-90'
               }`}
             >
               {isAuthenticated ? (
@@ -186,7 +186,7 @@ export default function Navbar() {
                       {avatarInitial}
                     </span>
                   )}
-                  <span className="max-w-[92px] lg:max-w-[130px] truncate">
+                  <span className="max-w-[72px] lg:max-w-[120px] truncate">
                     {doshaLabel || user?.full_name?.split(' ')[0] || 'Profile'}
                   </span>
                 </>
@@ -204,8 +204,8 @@ export default function Navbar() {
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/10 text-[#FBF6D8] hover:bg-white/20'
-                  : 'bg-surface-card/70 text-on-surface hover:bg-surface-subtle'
+                  ? 'bg-white/15 text-[#FBF6D8] hover:bg-white/25'
+                  : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
               }`}
             >
               <Menu className="w-4 h-4" />
