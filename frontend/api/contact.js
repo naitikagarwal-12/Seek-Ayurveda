@@ -1,10 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import nodemailer from 'nodemailer';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import {
+  escapeHtml,
+  renderTemplate,
+  generateTicketId,
+  formatDisplayTimestamp,
+  getAppPublicUrl,
+  getBannerSrc,
+  getTransporter,
+} from './_mail.js';
 
 const ALLOWED_CATEGORIES = new Set([
   'General Support',
@@ -14,51 +16,9 @@ const ALLOWED_CATEGORIES = new Set([
   'Partnership',
 ]);
 
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function renderTemplate(templateName, vars) {
-  const filePath = path.join(__dirname, 'templates', templateName);
-  let html = fs.readFileSync(filePath, 'utf8');
-  for (const [key, val] of Object.entries(vars)) {
-    html = html.replaceAll(`{{${key}}}`, val);
-  }
-  return html;
-}
-
-function generateTicketId() {
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const randPart = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return `SA-${datePart}-${randPart}`;
-}
-
-function getTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !user || !pass) {
-    throw new Error('SMTP credentials (SMTP_HOST, SMTP_USER, SMTP_PASS) are not configured.');
-  }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
-}
-
 /**
  * Vercel Serverless Function: POST /api/contact
- * Sends two branded HTML emails via Nodemailer:
+ * Sends two unified, responsive HTML emails via Nodemailer (zero banner attachments):
  *   1. Support team notification
  *   2. User auto-reply confirmation
  */
@@ -111,16 +71,16 @@ export default async function handler(req, res) {
     }
 
     const receiver = process.env.SUPPORT_RECEIVER_EMAIL || process.env.SMTP_USER;
-    const appPublicUrl = (process.env.APP_PUBLIC_URL || 'https://seekayurveda.app').replace(
-      /\/+$/,
-      ''
-    );
+    const appPublicUrl = getAppPublicUrl();
+    const bannerSrc = getBannerSrc(appPublicUrl);
     const ticketId = generateTicketId();
-    const timestamp = new Date().toISOString();
+    const now = new Date();
+    const timestamp = now.toISOString();
+    const displayTimestamp = formatDisplayTimestamp(now);
 
     const transporter = getTransporter();
 
-    // Prepare optional user attachment
+    // Only attach a file when the user explicitly uploaded one on the form
     const supportAttachments = [];
     let attachmentNote = 'None';
     if (attachment && attachment.content && attachment.filename) {
@@ -135,22 +95,6 @@ export default async function handler(req, res) {
       }
     }
 
-    // Inline CID botanical banner so it renders cleanly in Gmail/Outlook
-    const bannerPath = path.join(__dirname, 'assets', 'email-banner.jpg');
-    const hasLocalBanner = fs.existsSync(bannerPath);
-    const userAttachments = hasLocalBanner
-      ? [
-          {
-            filename: 'seekayurveda-banner.jpg',
-            path: bannerPath,
-            cid: 'seekayurveda-banner@seekayurveda',
-          },
-        ]
-      : [];
-    const bannerSrc = hasLocalBanner
-      ? 'cid:seekayurveda-banner@seekayurveda'
-      : `${appPublicUrl}/email-banner.jpg`;
-
     const templateVars = {
       TICKET_ID: escapeHtml(ticketId),
       CATEGORY: escapeHtml(category),
@@ -159,7 +103,7 @@ export default async function handler(req, res) {
       SUBJECT: escapeHtml(subject),
       SUBJECT_ENCODED: encodeURIComponent(subject),
       MESSAGE: escapeHtml(message),
-      TIMESTAMP: escapeHtml(timestamp),
+      TIMESTAMP: escapeHtml(displayTimestamp),
       ATTACHMENT_NOTE: escapeHtml(attachmentNote),
       APP_PUBLIC_URL: escapeHtml(appPublicUrl),
       BANNER_SRC: bannerSrc,
@@ -168,21 +112,46 @@ export default async function handler(req, res) {
     const supportHtml = renderTemplate('supportNotification.html', templateVars);
     const confirmationHtml = renderTemplate('userConfirmation.html', templateVars);
 
+    const supportText = [
+      `SeekAyurveda Support — ${ticketId}`,
+      `Category: ${category}`,
+      `Subject: ${subject}`,
+      `From: ${fullName} <${email}>`,
+      `Received: ${displayTimestamp}`,
+      `Attachment: ${attachmentNote}`,
+      '',
+      message,
+    ].join('\n');
+
+    const confirmationText = [
+      `Namaste ${fullName},`,
+      '',
+      `We received your ${category} message (Reference: ${ticketId}). Our team will respond within 24-48 business hours.`,
+      '',
+      `Subject: ${subject}`,
+      `Received: ${displayTimestamp}`,
+      '',
+      message,
+      '',
+      `Return to SeekAyurveda: ${appPublicUrl}`,
+    ].join('\n');
+
     await Promise.all([
       transporter.sendMail({
-        from: `"seekAyurveda Support" <${process.env.SMTP_USER}>`,
+        from: `"SeekAyurveda Support" <${process.env.SMTP_USER}>`,
         to: receiver,
         replyTo: email,
         subject: `[${ticketId}] [${category}] ${subject}`,
+        text: supportText,
         html: supportHtml,
         attachments: supportAttachments,
       }),
       transporter.sendMail({
-        from: `"seekAyurveda" <${process.env.SMTP_USER}>`,
+        from: `"SeekAyurveda" <${process.env.SMTP_USER}>`,
         to: email,
-        subject: `We received your message [${ticketId}] — seekAyurveda`,
+        subject: `We received your message [${ticketId}] — SeekAyurveda`,
+        text: confirmationText,
         html: confirmationHtml,
-        attachments: userAttachments,
       }),
     ]);
 
