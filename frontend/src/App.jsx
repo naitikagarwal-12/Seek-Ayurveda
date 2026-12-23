@@ -1,6 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { GoogleOAuthProvider } from '@react-oauth/google';
+import { healthApi } from './api/endpoints';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { AuthProvider } from './context/AuthContext';
@@ -25,6 +26,11 @@ function AppRoutes() {
 
   const handleBootComplete = useCallback(() => {
     setShowBoot(false);
+  }, []);
+
+  // Silent wake-up ping for Render free-tier backend on initial load
+  useEffect(() => {
+    healthApi.check().catch(() => {});
   }, []);
 
   if (showBoot) {

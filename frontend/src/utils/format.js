@@ -66,6 +66,7 @@ export const VERIFICATION_TIER_LABEL = {
 };
 
 export const EVIDENCE_LEVEL_META = {
+  verified_news: { label: 'Verified News', tone: 'safe' },
   human_clinical_trial: { label: 'Human Clinical Trial', tone: 'safe' },
   systematic_review: { label: 'Systematic Review', tone: 'safe' },
   animal_or_lab_study: { label: 'Animal / Lab Study', tone: 'caution' },

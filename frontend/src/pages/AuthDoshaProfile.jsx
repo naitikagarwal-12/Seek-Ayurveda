@@ -157,7 +157,11 @@ export default function AuthDoshaProfile({ defaultTab = null }) {
     }
     setSubmittingQuiz(true);
     try {
-      const res = await authApi.submitDoshaQuiz({ answers });
+      const formattedAnswers = Object.entries(answers).map(([question_id, choice]) => ({
+        question_id,
+        choice: String(choice).toLowerCase(),
+      }));
+      const res = await authApi.submitDoshaQuiz({ answers: formattedAnswers });
       await refreshUser();
       const primary = res.data?.dosha_profile?.primary || res.data?.primary;
       toast.success(

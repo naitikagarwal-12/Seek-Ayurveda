@@ -45,9 +45,14 @@ export default function AyushPantry() {
   const [loadingRecipes, setLoadingRecipes] = useState(false);
 
   const [weather, setWeather] = useState(null);
+  const [ritucharyaTag, setRitucharyaTag] = useState(null);
+  const [ritucharyaAdvice, setRitucharyaAdvice] = useState('');
   const [viruddhaWarnings, setViruddhaWarnings] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [aiRecipe, setAiRecipe] = useState(null);
+  const [currentLogId, setCurrentLogId] = useState(null);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [togglingBookmark, setTogglingBookmark] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState(null);
 
   const [bookmarks, setBookmarks] = useState([]);
@@ -158,10 +163,14 @@ export default function AyushPantry() {
       }
       const res = await pantryApi.recipes(payload);
       const data = res.data || {};
-      setWeather(data.weather_snapshot || data.weather || null);
+      setWeather(data.weather || data.weather_snapshot || null);
+      setRitucharyaTag(data.ritucharya_tag || null);
+      setRitucharyaAdvice(data.ritucharya_advice || '');
       setViruddhaWarnings(data.viruddha_warnings || []);
-      setRecipes(data.recipes || data.matched_recipes || []);
+      setRecipes(data.matched_recipes || data.recipes || []);
       setAiRecipe(data.ai_generated_recipe || null);
+      setCurrentLogId(data.log_id || null);
+      setIsBookmarked(Boolean(data.is_bookmarked));
       toast.success('Seasonal recipes updated.');
     } catch (err) {
       toast.error(err.message || 'Unable to fetch recipes right now.');
@@ -170,8 +179,43 @@ export default function AyushPantry() {
     }
   };
 
+  const handleToggleCurrentBookmark = async () => {
+    if (!isAuthenticated) {
+      toast.warning('Sign in to bookmark pantry logs.');
+      return;
+    }
+    if (!currentLogId) return;
+    setTogglingBookmark(true);
+    try {
+      const res = await pantryApi.toggleBookmark(currentLogId, !isBookmarked);
+      const next = Boolean(res.data?.is_bookmarked);
+      setIsBookmarked(next);
+      toast.success(next ? 'Pantry result saved to bookmarks.' : 'Removed from bookmarks.');
+    } catch (err) {
+      toast.error(err.message || 'Unable to update bookmark.');
+    } finally {
+      setTogglingBookmark(false);
+    }
+  };
+
+  const handleToggleSavedItem = async (logId, currentState) => {
+    if (!logId) return;
+    try {
+      const res = await pantryApi.toggleBookmark(logId, !currentState);
+      const next = Boolean(res.data?.is_bookmarked);
+      setBookmarks((prev) =>
+        next
+          ? prev.map((b) => (b.log_id === logId ? { ...b, is_bookmarked: true } : b))
+          : prev.filter((b) => (b.log_id || b._id) !== logId)
+      );
+      toast.success(next ? 'Meal bookmarked.' : 'Removed from saved meals.');
+    } catch (err) {
+      toast.error(err.message || 'Unable to update bookmark.');
+    }
+  };
+
   const allCards = [
-    ...recipes.map((r) => ({ ...r, _isAI: r.source === 'ai_reviewed' })),
+    ...recipes.map((r) => ({ ...r, _isAI: r.source === 'ai_generated' || r.source === 'ai_reviewed' })),
     ...(aiRecipe ? [{ ...aiRecipe, _isAI: true }] : []),
   ];
 
@@ -254,33 +298,52 @@ export default function AyushPantry() {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {bookmarks.map((item, idx) => (
-              <article key={item._id || idx} className="card-flat p-5 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Badge tone="safe">{item.dosha_used || 'Saved'}</Badge>
-                  {item.weather_snapshot?.ritucharya_tag && (
-                    <Badge tone="neutral" mono>
-                      {formatLabel(item.weather_snapshot.ritucharya_tag)}
-                    </Badge>
-                  )}
-                </div>
-                <h2 className="font-headline text-headline-md text-on-surface">
-                  {item.ai_generated_recipe?.title ||
-                    (item.matched_recipe_slugs || []).map(formatLabel).join(', ') ||
-                    'Saved Pantry Log'}
-                </h2>
-                <div className="flex flex-wrap gap-1.5">
-                  {(item.confirmed_ingredients || []).map((ing) => (
-                    <span
-                      key={ing}
-                      className="px-2 py-0.5 rounded bg-surface-subtle font-label text-label-sm text-on-surface-muted"
-                    >
-                      {ing}
-                    </span>
-                  ))}
-                </div>
-              </article>
-            ))}
+            {bookmarks.map((item, idx) => {
+              const itemId = item.log_id || item._id;
+              const chipList = item.ingredients || item.confirmed_ingredients || [];
+              const season = item.ritucharya_tag || item.weather_snapshot?.ritucharya_tag;
+              return (
+                <article key={itemId || idx} className="card-flat p-5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge tone="safe">{item.dosha_used || 'Saved'}</Badge>
+                      {season && (
+                        <Badge tone="neutral" mono>
+                          {formatLabel(season)}
+                        </Badge>
+                      )}
+                    </div>
+                    {itemId && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSavedItem(itemId, Boolean(item.is_bookmarked ?? true))}
+                        aria-label="Remove saved meal"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-outline text-label-sm font-label text-on-surface-muted hover:text-risk hover:border-risk/40 transition-colors"
+                      >
+                        <Bookmark className="w-3.5 h-3.5 fill-current" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    {item.top_recipe_title ||
+                      item.ai_generated_recipe?.title ||
+                      (item.matched_recipe_slugs || []).map(formatLabel).join(', ') ||
+                      'Saved Pantry Log'}
+                  </h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    {chipList.map((ing) => (
+                      <span
+                        key={ing}
+                        className="px-2 py-0.5 rounded bg-surface-subtle font-label text-label-sm text-on-surface-muted"
+                      >
+                        {ing}
+                      </span>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )
       ) : (
@@ -299,9 +362,9 @@ export default function AyushPantry() {
                       .filter(Boolean)
                       .join(' • ')}
                   </Badge>
-                  {weather.ritucharya_tag && (
+                  {(ritucharyaTag || weather.ritucharya_tag) && (
                     <Badge tone="moderate">
-                      Ritucharya: {formatLabel(weather.ritucharya_tag)}
+                      Ritucharya: {formatLabel(ritucharyaTag || weather.ritucharya_tag)}
                     </Badge>
                   )}
                 </>
@@ -480,6 +543,37 @@ export default function AyushPantry() {
             </div>
           )}
 
+          {/* Ritucharya Advice + Save Log Bookmark */}
+          {(ritucharyaAdvice || (currentLogId && isAuthenticated)) && (
+            <section className="card-flat p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                {ritucharyaTag && (
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-primary">
+                    {formatLabel(ritucharyaTag)} Season Guidance
+                  </span>
+                )}
+                {ritucharyaAdvice && (
+                  <p className="font-body text-body-sm text-on-surface-muted leading-relaxed">
+                    {ritucharyaAdvice}
+                  </p>
+                )}
+              </div>
+              {currentLogId && isAuthenticated && (
+                <button
+                  type="button"
+                  disabled={togglingBookmark}
+                  onClick={handleToggleCurrentBookmark}
+                  className={`btn-secondary shrink-0 text-label-sm ${
+                    isBookmarked ? 'border-primary text-primary' : ''
+                  }`}
+                >
+                  <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+                  <span>{isBookmarked ? 'Bookmarked' : 'Bookmark Result'}</span>
+                </button>
+              )}
+            </section>
+          )}
+
           {/* Recipe Grid */}
           {loadingRecipes ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -488,63 +582,108 @@ export default function AyushPantry() {
             </div>
           ) : allCards.length > 0 ? (
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-              {allCards.map((recipe, idx) => (
-                <article
-                  key={recipe.slug || recipe._id || idx}
-                  className="card-flat overflow-hidden flex flex-col hover:border-primary transition-colors"
-                >
-                  {recipe.image_url && (
-                    <img
-                      src={recipe.image_url}
-                      alt={recipe.title}
-                      className="w-full h-48 object-cover border-b border-outline"
-                    />
-                  )}
-                  <div className="p-5 flex flex-col gap-4">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <Badge tone={recipe._isAI ? 'moderate' : 'safe'}>
-                        {recipe._isAI ? 'AI Custom' : 'Curated'}
-                      </Badge>
-                      <span className="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                        <Clock className="w-3.5 h-3.5" />
-                        Prep {recipe.prep_minutes ?? 0}m • Cook {recipe.cook_minutes ?? 0}m
-                      </span>
-                    </div>
+              {allCards.map((recipe, idx) => {
+                const prepTime = recipe.prep_time_mins ?? recipe.prep_minutes;
+                const tags = recipe.dosha_tags || recipe.dosha_suitability || [];
+                const missingList = recipe.missing_ingredients || [];
+                return (
+                  <article
+                    key={recipe.id || recipe.slug || recipe._id || idx}
+                    className="card-flat overflow-hidden flex flex-col hover:border-primary transition-colors"
+                  >
+                    {recipe.image_url && (
+                      <img
+                        src={recipe.image_url}
+                        alt={recipe.title}
+                        className="w-full h-48 object-cover border-b border-outline"
+                      />
+                    )}
+                    <div className="p-5 flex flex-col gap-4">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {typeof recipe.priority_rank === 'number' && (
+                            <Badge tone="neutral" mono>
+                              #{recipe.priority_rank}
+                            </Badge>
+                          )}
+                          <Badge tone={recipe._isAI ? 'moderate' : 'safe'}>
+                            {recipe._isAI ? 'AI Custom' : 'Curated'}
+                          </Badge>
+                        </div>
+                        {typeof prepTime === 'number' && (
+                          <span className="inline-flex items-center gap-1 font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                            <Clock className="w-3.5 h-3.5" />
+                            {prepTime}m
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <h2 className="font-headline text-headline-md text-on-surface">
-                        {recipe.title}
-                      </h2>
-                      {recipe.ayurvedic_benefits && (
-                        <p className="font-body text-body-sm text-on-surface-muted">
-                          {recipe.ayurvedic_benefits}
+                      <div className="flex flex-col gap-1.5">
+                        <h2 className="font-headline text-headline-md text-on-surface">
+                          {recipe.title}
+                        </h2>
+                        {(recipe.ayurvedic_benefits || recipe.description) && (
+                          <p className="font-body text-body-sm text-on-surface-muted">
+                            {recipe.ayurvedic_benefits || recipe.description}
+                          </p>
+                        )}
+                      </div>
+
+                      {(typeof recipe.priority_score === 'number' ||
+                        typeof recipe.dosha_match_score === 'number') && (
+                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-surface border border-outline font-mono text-[11px] tabular-nums">
+                          <div className="flex flex-col">
+                            <span className="text-on-surface-muted">Priority</span>
+                            <span className="text-on-surface font-medium">
+                              {Math.round(recipe.priority_score ?? 0)}
+                            </span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-on-surface-muted">Dosha</span>
+                            <span className="text-on-surface font-medium">
+                              {Math.round(recipe.dosha_match_score ?? 0)}%
+                            </span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-on-surface-muted">Health</span>
+                            <span className="text-on-surface font-medium">
+                              {Math.round(recipe.health_score ?? 0)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {missingList.length > 0 && (
+                        <p className="font-body text-[12px] text-on-surface-muted">
+                          <span className="font-label text-on-surface">Missing ({missingList.length}):</span>{' '}
+                          {missingList.join(', ')}
                         </p>
                       )}
-                    </div>
 
-                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-outline">
-                      {(recipe.dosha_suitability || []).map((d) => (
-                        <Badge key={d} tone="neutral">
-                          {d}
-                        </Badge>
-                      ))}
-                      {(recipe.dietary_tags || []).map((tag) => (
-                        <Badge key={tag} tone="neutral">
-                          {formatLabel(tag)}
-                        </Badge>
-                      ))}
-                    </div>
+                      <div className="flex flex-wrap gap-1.5 pt-3 border-t border-outline">
+                        {tags.map((d) => (
+                          <Badge key={d} tone="neutral">
+                            {d}
+                          </Badge>
+                        ))}
+                        {(recipe.ritucharya_tags || []).map((tag) => (
+                          <Badge key={tag} tone="neutral" mono>
+                            {formatLabel(tag)}
+                          </Badge>
+                        ))}
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRecipe(recipe)}
-                      className="btn-secondary w-full mt-1"
-                    >
-                      View Ingredients &amp; Steps
-                    </button>
-                  </div>
-                </article>
-              ))}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRecipe(recipe)}
+                        className="btn-secondary w-full mt-1"
+                      >
+                        View Ingredients &amp; Steps
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </section>
           ) : (
             <EmptyState
@@ -588,31 +727,72 @@ export default function AyushPantry() {
               </button>
             </div>
 
-            {selectedRecipe.ayurvedic_benefits && (
+            {(selectedRecipe.ayurvedic_benefits || selectedRecipe.description) && (
               <p className="font-body text-body-sm text-on-surface-muted">
-                {selectedRecipe.ayurvedic_benefits}
+                {selectedRecipe.ayurvedic_benefits || selectedRecipe.description}
               </p>
             )}
 
+            {selectedRecipe.ranking_reason && (
+              <div className="px-3.5 py-2.5 rounded-lg bg-safe-tint text-safe font-body text-body-sm">
+                <strong className="font-label">Why this ranks here:</strong>{' '}
+                {selectedRecipe.ranking_reason}
+              </div>
+            )}
+
             {Array.isArray(selectedRecipe.ingredient_quantities) &&
-              selectedRecipe.ingredient_quantities.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <h3 className="font-title text-title-md text-on-surface">Ingredients</h3>
-                  <ul className="divide-y divide-outline rounded-md border border-outline bg-surface">
-                    {selectedRecipe.ingredient_quantities.map((iq, i) => (
-                      <li
-                        key={i}
-                        className="px-3.5 py-2 flex items-center justify-between gap-3 text-body-sm"
-                      >
-                        <span className="text-on-surface">{formatLabel(iq.item)}</span>
-                        <span className="font-mono text-mono-sm text-on-surface-muted text-right shrink-0">
-                          {iq.quantity}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+            selectedRecipe.ingredient_quantities.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="font-title text-title-md text-on-surface">Ingredients</h3>
+                <ul className="divide-y divide-outline rounded-md border border-outline bg-surface">
+                  {selectedRecipe.ingredient_quantities.map((iq, i) => (
+                    <li
+                      key={i}
+                      className="px-3.5 py-2 flex items-center justify-between gap-3 text-body-sm"
+                    >
+                      <span className="text-on-surface">{formatLabel(iq.item)}</span>
+                      <span className="font-mono text-mono-sm text-on-surface-muted text-right shrink-0">
+                        {iq.quantity}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              (selectedRecipe.matched_ingredients?.length > 0 ||
+                selectedRecipe.missing_ingredients?.length > 0) && (
+                <div className="flex flex-col gap-3">
+                  {selectedRecipe.matched_ingredients?.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="font-title text-title-md text-on-surface">
+                        Matched Ingredients ({selectedRecipe.matched_ingredients.length})
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedRecipe.matched_ingredients.map((item) => (
+                          <Badge key={item} tone="safe">
+                            {formatLabel(item)}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {selectedRecipe.missing_ingredients?.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="font-title text-title-md text-on-surface">
+                        Missing Ingredients ({selectedRecipe.missing_ingredients.length})
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedRecipe.missing_ingredients.map((item) => (
+                          <Badge key={item} tone="neutral">
+                            {formatLabel(item)}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
+              )
+            )}
 
             {Array.isArray(selectedRecipe.steps) && selectedRecipe.steps.length > 0 && (
               <div className="flex flex-col gap-2">

@@ -45,6 +45,13 @@ export default function ProductSafetyScanner() {
   const [ocrConfidence, setOcrConfidence] = useState(null);
   const [blurWarning, setBlurWarning] = useState(false);
   const [blurMessage, setBlurMessage] = useState('');
+  const [extractMeta, setExtractMeta] = useState({
+    is_ayurvedic: true,
+    product_category: 'ayurvedic',
+    non_ayurvedic_reason: null,
+    unreadable_text_detected: false,
+    image_urls: [],
+  });
 
   const [productName, setProductName] = useState('');
   const [brandName, setBrandName] = useState('');
@@ -136,15 +143,24 @@ export default function ProductSafetyScanner() {
       const res = await scannerApi.extract(files);
       const data = res.data || {};
       const extracted =
-        data.ingredients || data.raw_extracted_ingredients || data.extracted_ingredients || [];
+        data.raw_ingredients || data.ingredients || data.raw_extracted_ingredients || data.extracted_ingredients || [];
       setIngredients(Array.from(new Set(extracted.map((s) => String(s).trim()).filter(Boolean))));
       if (typeof data.ocr_confidence === 'number') setOcrConfidence(data.ocr_confidence);
-      if (data.blur_warning) {
+      setExtractMeta({
+        is_ayurvedic: data.is_ayurvedic !== false,
+        product_category: data.product_category || 'ayurvedic',
+        non_ayurvedic_reason: data.non_ayurvedic_reason || null,
+        unreadable_text_detected: Boolean(data.unreadable_text_detected),
+        image_urls: Array.isArray(data.image_urls) ? data.image_urls : [],
+      });
+      if (data.blur_warning || data.unreadable_text_detected) {
         setBlurWarning(true);
         setBlurMessage(
           typeof data.blur_warning === 'string'
             ? data.blur_warning
-            : 'Low sharpness or glare detected on one or more label photos. Please verify the extracted ingredient chips below.'
+            : data.unreadable_text_detected
+              ? 'Some label text was difficult to read. Please verify the extracted ingredient chips below.'
+              : 'Low sharpness or glare detected on one or more label photos. Please verify the extracted ingredient chips below.'
         );
       }
       if (data.product_name && !productName) setProductName(data.product_name);
@@ -178,6 +194,12 @@ export default function ProductSafetyScanner() {
         ingredients,
         product_name: productName.trim() || undefined,
         brand_name: brandName.trim() || undefined,
+        is_ayurvedic: extractMeta.is_ayurvedic,
+        product_category: extractMeta.product_category,
+        non_ayurvedic_reason: extractMeta.non_ayurvedic_reason || undefined,
+        image_urls: extractMeta.image_urls,
+        ocr_confidence: typeof ocrConfidence === 'number' ? ocrConfidence : 1.0,
+        blur_warning: blurWarning,
       });
       setReport(res.data);
       setReportMeta(res.meta);
@@ -200,7 +222,10 @@ export default function ProductSafetyScanner() {
 
   const analyzedList = report?.analyzed_ingredients || [];
   const personalAlerts = report?.personal_alerts || [];
-  const reportTone = report ? getSafetyTone(report.safety_score ?? report.safety_grade) : null;
+  const doshaInsights = report?.dosha_insights || [];
+  const isBlocked = Boolean(report?.analysis_blocked);
+  const reportTone =
+    report && !isBlocked ? getSafetyTone(report.safety_score ?? report.safety_grade) : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -449,6 +474,19 @@ export default function ProductSafetyScanner() {
                 </div>
               )}
 
+              {!extractMeta.is_ayurvedic && (
+                <div
+                  role="alert"
+                  className="px-3.5 py-2.5 rounded bg-caution-tint text-caution flex items-start gap-2.5"
+                >
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span className="font-body text-body-sm">
+                    Detected as non-Ayurvedic ({extractMeta.product_category.replace(/_/g, ' ')}).
+                    {extractMeta.non_ayurvedic_reason ? ` ${extractMeta.non_ayurvedic_reason}` : ''}
+                  </span>
+                </div>
+              )}
+
               <button
                 type="button"
                 disabled={extracting || files.length === 0}
@@ -569,131 +607,198 @@ export default function ProductSafetyScanner() {
             </section>
           ) : report ? (
             <section className="flex flex-col gap-5">
-              <div className="card-flat p-5 sm:p-6 flex flex-col gap-5">
-                <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
-                  <div className="flex flex-col gap-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="font-headline text-headline-md text-on-surface">
-                        {report.product_name || 'Product Safety Report'}
-                      </h2>
-                      <Badge tone={reportTone}>
-                        {SAFETY_GRADE_LABEL[report.safety_grade] || report.safety_grade || 'Analyzed'}
-                      </Badge>
-                      {reportMeta?.source_tier && (
-                        <Badge tone="neutral" mono>
-                          {reportMeta.source_tier}
-                        </Badge>
-                      )}
+              {isBlocked ? (
+                <div className="card-flat p-5 sm:p-6 flex flex-col gap-4 border-caution/40">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-caution-tint text-caution flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5" />
                     </div>
-                    <span className="font-body text-body-sm text-on-surface-muted">
-                      {[
-                        report.brand_name,
-                        report.created_at ? formatDate(report.created_at) : null,
-                        `${analyzedList.length} analyzed ingredients`,
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
-                    </span>
-                  </div>
-
-                  <SafetyScoreGauge
-                    score={report.safety_score}
-                    size={96}
-                    strokeWidth={7}
-                    label="Safety Score"
-                  />
-                </div>
-
-                {personalAlerts.length > 0 && (
-                  <div
-                    role="alert"
-                    className="p-4 rounded-md bg-risk-tint text-risk flex items-start gap-3"
-                  >
-                    <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
-                    <div className="flex flex-col gap-1">
-                      <span className="font-title text-title-md">Personal Safety Alerts</span>
-                      <ul className="font-body text-body-sm list-disc list-inside space-y-0.5">
-                        {personalAlerts.map((alert, idx) => (
-                          <li key={idx}>{alert}</li>
-                        ))}
-                      </ul>
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-headline text-headline-md text-on-surface">
+                          {report.product_name || 'Non-Ayurvedic Product'}
+                        </h2>
+                        <Badge tone="caution">Analysis Blocked</Badge>
+                        {report.product_category && (
+                          <Badge tone="neutral" mono>
+                            {report.product_category.replace(/_/g, ' ')}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="font-body text-body-sm text-on-surface-muted leading-relaxed">
+                        {report.block_message ||
+                          'SeekAyurveda only assigns deterministic safety scores to Ayurvedic formulations.'}
+                      </p>
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* Ingredient Breakdown Table */}
-              <div className="card-flat overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[760px]">
-                    <thead>
-                      <tr className="bg-surface-subtle border-b border-outline">
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
-                          Raw Name
-                        </th>
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
-                          Canonical Name
-                        </th>
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
-                          Risk Level
-                        </th>
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
-                          Penalty
-                        </th>
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted">
-                          Clinical Reason
-                        </th>
-                        <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
-                          Verification
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-outline">
-                      {analyzedList.map((row, idx) => {
-                        const rowTone = getSafetyTone(row.risk_level);
-                        const penalty = Number(row.score_penalty ?? 0);
-                        return (
-                          <tr key={`${row.raw_name}-${idx}`} className="hover:bg-surface/60 transition-colors">
-                            <td className="px-5 py-3.5 font-label text-label-md text-on-surface whitespace-nowrap">
-                              {row.raw_name}
-                            </td>
-                            <td className="px-5 py-3.5 font-body text-body-sm text-on-surface">
-                              {row.matched_canonical || '—'}
-                              {typeof row.match_score === 'number' && (
-                                <span className="block font-mono text-[11px] text-on-surface-muted tabular-nums">
-                                  match {Math.round(row.match_score)}%
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-5 py-3.5">
-                              <Badge tone={rowTone}>
-                                {RISK_LEVEL_LABEL[row.risk_level] || row.risk_level || 'Unknown'}
-                              </Badge>
-                            </td>
-                            <td
-                              className={`px-5 py-3.5 font-mono text-mono-sm tabular-nums whitespace-nowrap ${
-                                penalty > 0 ? 'text-risk' : 'text-safe'
-                              }`}
+                  {Array.isArray(report.raw_extracted_ingredients) &&
+                    report.raw_extracted_ingredients.length > 0 && (
+                      <div className="pt-3 border-t border-outline flex flex-col gap-2">
+                        <span className="font-mono text-mono-sm text-on-surface-muted">
+                          EXTRACTED INGREDIENTS ({report.raw_extracted_ingredients.length})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {report.raw_extracted_ingredients.map((item) => (
+                            <span
+                              key={item}
+                              className="px-2.5 py-1 rounded bg-surface border border-outline font-label text-label-sm text-on-surface"
                             >
-                              {penalty > 0 ? `-${penalty}` : '0'}
-                            </td>
-                            <td className="px-5 py-3.5 font-body text-body-sm text-on-surface-muted max-w-xs">
-                              {row.reason || '—'}
-                            </td>
-                            <td className="px-5 py-3.5">
-                              <Badge tone="neutral" mono>
-                                {VERIFICATION_TIER_LABEL[row.verification_tier] ||
-                                  row.verification_tier ||
-                                  'Verified'}
-                              </Badge>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="card-flat p-5 sm:p-6 flex flex-col gap-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
+                      <div className="flex flex-col gap-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h2 className="font-headline text-headline-md text-on-surface">
+                            {report.product_name || 'Product Safety Report'}
+                          </h2>
+                          <Badge tone={reportTone}>
+                            {SAFETY_GRADE_LABEL[report.safety_grade] || report.safety_grade || 'Analyzed'}
+                          </Badge>
+                          {report.dosha_used && (
+                            <Badge tone="neutral">Dosha: {report.dosha_used}</Badge>
+                          )}
+                          {reportMeta?.source_tier && (
+                            <Badge tone="neutral" mono>
+                              {reportMeta.source_tier}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-body text-body-sm text-on-surface-muted">
+                          {[
+                            report.brand_name,
+                            report.created_at ? formatDate(report.created_at) : null,
+                            `${analyzedList.length} analyzed ingredients`,
+                          ]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </span>
+                      </div>
+
+                      <SafetyScoreGauge
+                        score={report.safety_score}
+                        size={96}
+                        strokeWidth={7}
+                        label="Safety Score"
+                      />
+                    </div>
+
+                    {doshaInsights.length > 0 && (
+                      <div className="p-4 rounded-md bg-safe-tint text-safe flex items-start gap-3">
+                        <Sparkles className="w-5 h-5 mt-0.5 shrink-0" />
+                        <div className="flex flex-col gap-1">
+                          <span className="font-title text-title-md">
+                            Dosha Insights{report.dosha_used ? ` (${report.dosha_used})` : ''}
+                          </span>
+                          <ul className="font-body text-body-sm list-disc list-inside space-y-0.5">
+                            {doshaInsights.map((insight, idx) => (
+                              <li key={idx}>{insight}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+
+                    {personalAlerts.length > 0 && (
+                      <div
+                        role="alert"
+                        className="p-4 rounded-md bg-risk-tint text-risk flex items-start gap-3"
+                      >
+                        <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
+                        <div className="flex flex-col gap-1">
+                          <span className="font-title text-title-md">Personal Safety Alerts</span>
+                          <ul className="font-body text-body-sm list-disc list-inside space-y-0.5">
+                            {personalAlerts.map((alert, idx) => (
+                              <li key={idx}>{alert}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Ingredient Breakdown Table */}
+                  <div className="card-flat overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse min-w-[760px]">
+                        <thead>
+                          <tr className="bg-surface-subtle border-b border-outline">
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+                              Raw Name
+                            </th>
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+                              Canonical Name
+                            </th>
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+                              Risk Level
+                            </th>
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+                              Penalty
+                            </th>
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted">
+                              Clinical Reason
+                            </th>
+                            <th className="px-5 py-3 font-label text-label-sm text-on-surface-muted whitespace-nowrap">
+                              Verification
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-outline">
+                          {analyzedList.map((row, idx) => {
+                            const rowTone = getSafetyTone(row.risk_level);
+                            const penalty = Number(row.score_penalty ?? 0);
+                            return (
+                              <tr key={`${row.raw_name}-${idx}`} className="hover:bg-surface/60 transition-colors">
+                                <td className="px-5 py-3.5 font-label text-label-md text-on-surface whitespace-nowrap">
+                                  {row.raw_name}
+                                </td>
+                                <td className="px-5 py-3.5 font-body text-body-sm text-on-surface">
+                                  {row.matched_canonical || '—'}
+                                  {typeof row.match_score === 'number' && (
+                                    <span className="block font-mono text-[11px] text-on-surface-muted tabular-nums">
+                                      match {Math.round(row.match_score)}%
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-5 py-3.5">
+                                  <Badge tone={rowTone}>
+                                    {RISK_LEVEL_LABEL[row.risk_level] || row.risk_level || 'Unknown'}
+                                  </Badge>
+                                </td>
+                                <td
+                                  className={`px-5 py-3.5 font-mono text-mono-sm tabular-nums whitespace-nowrap ${
+                                    penalty > 0 ? 'text-risk' : 'text-safe'
+                                  }`}
+                                >
+                                  {penalty > 0 ? `-${penalty}` : '0'}
+                                </td>
+                                <td className="px-5 py-3.5 font-body text-body-sm text-on-surface-muted max-w-xs">
+                                  {row.reason || '—'}
+                                </td>
+                                <td className="px-5 py-3.5">
+                                  <Badge tone="neutral" mono>
+                                    {VERIFICATION_TIER_LABEL[row.verification_tier] ||
+                                      row.verification_tier ||
+                                      'Verified'}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <p className="font-body text-body-sm text-on-surface-muted">
                 {report.disclaimer ||

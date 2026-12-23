@@ -20,7 +20,7 @@ export const authApi = {
   forgotPassword: (email) => apiClient.post('/api/v1/auth/forgot-password', { email }),
   refresh: (refresh_token) => apiClient.post('/api/v1/auth/refresh', { refresh_token }),
   me: () => apiClient.get('/api/v1/auth/me'),
-  updateProfile: (payload) => apiClient.patch('/api/v1/auth/me', payload),
+  updateProfile: (payload) => apiClient.patch('/api/v1/auth/profile', payload),
   submitDoshaQuiz: (payload) => apiClient.post('/api/v1/auth/dosha-quiz', payload),
 };
 
@@ -54,6 +54,11 @@ export const pantryApi = {
   },
   recipes: (payload) => apiClient.post('/api/v1/pantry/recipes', payload, { timeout: 60000 }),
   bookmarks: (params = {}) => apiClient.get('/api/v1/pantry/bookmarks', { params }),
+  toggleBookmark: (logId, isBookmarked) =>
+    apiClient.patch(
+      `/api/v1/pantry/bookmarks/${logId}`,
+      typeof isBookmarked === 'boolean' ? { is_bookmarked: isBookmarked } : {}
+    ),
 };
 
 /**

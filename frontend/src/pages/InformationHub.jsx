@@ -24,12 +24,14 @@ import {
 
 const ARTICLE_TYPES = [
   { value: '', label: 'All Sources' },
+  { value: 'daily_news', label: 'Daily Authentic News' },
   { value: 'research_paper', label: 'Research Papers' },
   { value: 'govt_news', label: 'PIB / Ayush Policy' },
 ];
 
 const EVIDENCE_OPTIONS = [
   { value: '', label: 'All Evidence Levels' },
+  { value: 'verified_news', label: 'Verified News' },
   { value: 'human_clinical_trial', label: 'Human Clinical Trial' },
   { value: 'systematic_review', label: 'Systematic Review' },
   { value: 'animal_or_lab_study', label: 'Animal / Lab Study' },
@@ -225,7 +227,11 @@ export default function InformationHub() {
               {articles.map((article) => {
                 const ev = EVIDENCE_LEVEL_META[article.evidence_level] || {
                   label:
-                    article.article_type === 'govt_news' ? 'Official Policy' : 'Research Paper',
+                    article.article_type === 'govt_news'
+                      ? 'Official Policy'
+                      : article.article_type === 'daily_news'
+                        ? 'Verified News'
+                        : 'Research Paper',
                   tone: article.article_type === 'govt_news' ? 'moderate' : 'neutral',
                 };
                 return (
