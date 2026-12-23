@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { Headset } from 'lucide-react';
@@ -11,6 +11,18 @@ export default function AppLayout({ children }) {
   const location = useLocation();
   const mainRef = useRef(null);
   const isFullBleedHome = location.pathname === '/';
+  const [scrolledHome, setScrolledHome] = useState(false);
+
+  useEffect(() => {
+    if (!isFullBleedHome) {
+      setScrolledHome(true);
+      return undefined;
+    }
+    const onScroll = () => setScrolledHome(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [isFullBleedHome]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -59,7 +71,11 @@ export default function AppLayout({ children }) {
           to="/contact"
           aria-label="Customer Support"
           title="Customer Support"
-          className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-40 w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full fab-glass-green inline-flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className={`fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-40 w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full fab-glass-green inline-flex items-center justify-center transition-all duration-300 hover:-translate-y-0.5 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+            isFullBleedHome && !scrolledHome
+              ? 'opacity-0 pointer-events-none sm:opacity-100 sm:pointer-events-auto'
+              : 'opacity-100 pointer-events-auto'
+          }`}
         >
           <Headset className="w-5 h-5" strokeWidth={1.9} />
         </Link>

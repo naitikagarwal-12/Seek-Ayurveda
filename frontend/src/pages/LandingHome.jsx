@@ -346,18 +346,18 @@ export default function LandingHome() {
             </p>
           </div>
 
-          <div className="hero-actions flex flex-row items-center justify-between sm:justify-center gap-2.5 sm:gap-4 w-full sm:w-auto pt-4 sm:pt-2">
+          <div className="hero-actions flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4 w-full sm:w-auto pt-4 sm:pt-2">
             <Link
               to="/dosha-quiz"
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-7 sm:py-3.5 rounded-lg sm:rounded-full bg-[#FBF6D8] text-[#143B2E] hover:bg-white font-label text-[12.5px] min-[400px]:text-sm sm:text-base leading-tight font-semibold whitespace-nowrap transition-all duration-200 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.4)] min-w-0 min-h-[44px]"
+              className="inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 sm:gap-2 px-2.5 min-[400px]:px-3.5 py-2.5 sm:px-7 sm:py-3.5 rounded-lg sm:rounded-full bg-[#FBF6D8] text-[#143B2E] hover:bg-white font-label text-[11.5px] min-[390px]:text-[12.5px] min-[420px]:text-sm sm:text-base leading-tight font-semibold whitespace-nowrap transition-all duration-200 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.4)] min-h-[44px]"
             >
               <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="truncate">{doshaLabel ? `My Prakriti: ${doshaLabel}` : 'Explore Our Prakriti'}</span>
+              <span>{doshaLabel ? `My Prakriti: ${doshaLabel}` : 'Explore Our Prakriti'}</span>
             </Link>
 
             <Link
               to="/scanner"
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-7 sm:py-3.5 rounded-lg sm:rounded-full bg-white/15 hover:bg-white/25 text-[#FBF6D8] border border-white/30 backdrop-blur-md font-label text-[12.5px] min-[400px]:text-sm sm:text-base leading-tight font-medium whitespace-nowrap transition-all duration-200 shrink-0 min-h-[44px]"
+              className="inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 sm:gap-2 px-2.5 min-[400px]:px-3.5 py-2.5 sm:px-7 sm:py-3.5 rounded-lg sm:rounded-full bg-white/15 hover:bg-white/25 text-[#FBF6D8] border border-white/30 backdrop-blur-md font-label text-[11.5px] min-[390px]:text-[12.5px] min-[420px]:text-sm sm:text-base leading-tight font-medium whitespace-nowrap transition-all duration-200 shrink-0 min-h-[44px]"
             >
               <ScanLine className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>Scan a Product</span>
