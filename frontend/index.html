@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>seekAyurveda — Digital Purity Lens for Authentic Ayurveda</title>
+    <meta
+      name="description"
+      content="Audit Ayurvedic product labels for Schedule E(1) botanicals and preservatives, align meals with Prakriti and Ritucharya, locate NCISM-registered Vaidyas, and read evidence-badged research."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Allura&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          const saved = localStorage.getItem('seekayurveda_theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      #boot-shell {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #F3F6F3;
+        color: #14533B;
+      }
+      .dark #boot-shell {
+        background: #16201C;
+        color: #34D399;
+      }
+      @keyframes saBootSpin {
+        to { transform: rotate(360deg); }
+      }
+      #boot-shell-ring {
+        width: 72px;
+        height: 72px;
+        border-radius: 9999px;
+        border: 3px solid rgba(20, 83, 59, 0.16);
+        border-top-color: #14533B;
+        animation: saBootSpin 0.9s linear infinite;
+      }
+      .dark #boot-shell-ring {
+        border-color: rgba(52, 211, 153, 0.16);
+        border-top-color: #34D399;
+      }
+    </style>
+  </head>
+  <body class="bg-surface text-on-surface font-body antialiased selection:bg-primary/15 selection:text-primary">
+    <div id="root">
+      <div id="boot-shell" aria-label="Loading SeekAyurveda">
+        <div id="boot-shell-ring"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
