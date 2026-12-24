@@ -163,10 +163,10 @@ export default function Navbar() {
                 width: `${pillStyle.width}px`,
                 opacity: pillStyle.opacity,
               }}
-              className={`absolute left-0 top-0 bottom-0 rounded-full pointer-events-none will-change-transform transition-[transform,width,opacity,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`absolute left-0 top-0 bottom-0 rounded-full pointer-events-none will-change-transform transition-[transform,width,opacity,background-color,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 overDarkHero
-                  ? 'bg-white/20 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]'
-                  : 'bg-surface-subtle shadow-sm'
+                  ? 'bg-white/20 backdrop-blur-md border border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_4px_14px_-6px_rgba(0,0,0,0.28)]'
+                  : 'bg-[#14533B]/15 backdrop-blur-md border border-[#14533B]/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_4px_12px_-6px_rgba(20,83,59,0.25)] dark:bg-white/15 dark:border-white/25 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_14px_-6px_rgba(0,0,0,0.35)]'
               }`}
             />
             {NAV_ITEMS.map((item) => (
@@ -186,10 +186,10 @@ export default function Navbar() {
                     isActive
                       ? overDarkHero
                         ? 'text-[#FBF6D8] font-medium'
-                        : 'text-primary font-semibold'
+                        : 'text-[#14533B] dark:text-[#6EE7B7] font-semibold'
                       : overDarkHero
-                        ? 'text-[#F1F6F3] hover:text-white hover:bg-white/10'
-                        : 'text-on-surface hover:text-primary'
+                        ? 'text-[#F1F6F3] hover:text-white hover:bg-white/15'
+                        : 'text-[#12201B] hover:text-[#14533B] hover:bg-[#14533B]/10 dark:text-[#F2F4F1] dark:hover:text-[#6EE7B7] dark:hover:bg-white/10'
                   }`
                 }
               >
@@ -209,7 +209,7 @@ export default function Navbar() {
               } ${
                 overDarkHero
                   ? 'bg-white/15 backdrop-blur-md text-[#FBF6D8] hover:bg-white/25'
-                  : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
+                  : 'bg-surface-card text-[#12201B] hover:bg-[#14533B]/10 hover:text-[#14533B] dark:text-[#F2F4F1] dark:hover:bg-white/15 dark:hover:text-[#6EE7B7]'
               }`}
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -257,7 +257,7 @@ export default function Navbar() {
               } ${
                 overDarkHero
                   ? 'bg-white/15 backdrop-blur-md text-[#FBF6D8] hover:bg-white/25'
-                  : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
+                  : 'bg-surface-card text-[#12201B] hover:bg-[#14533B]/10 hover:text-[#14533B] dark:text-[#F2F4F1] dark:hover:bg-white/15 dark:hover:text-[#6EE7B7]'
               }`}
             >
               <Menu className="w-4 h-4" />
