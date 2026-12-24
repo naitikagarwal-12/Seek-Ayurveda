@@ -305,7 +305,7 @@ export default function LandingHome() {
       />
 
       {/* 2. NEAR-FULL-VIEWPORT ATMOSPHERIC HERO */}
-      <section className="hero-section relative min-h-[84svh] sm:min-h-[85vh] lg:min-h-[88vh] w-full flex flex-col sm:flex-row sm:items-center justify-center overflow-hidden bg-[#102A21]">
+      <section className="hero-section relative min-h-[100svh] w-full flex flex-col sm:flex-row sm:items-center justify-center overflow-hidden bg-[#102A21]">
         {/* Scrubbed depth parallax background wrapper */}
         <div className="hero-bg-layer absolute inset-0 w-full h-full will-change-transform">
           <img

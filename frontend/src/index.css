@@ -92,12 +92,18 @@
 
   /* Apple iOS-style translucent liquid glass for the Navbar (zero white border/outline/inset flash) */
   .nav-glass {
-    background: rgba(255, 255, 255, 0.74);
+    background: linear-gradient(
+      180deg,
+      rgba(232, 243, 237, 0.84) 0%,
+      rgba(220, 236, 227, 0.78) 100%
+    );
     backdrop-filter: blur(28px) saturate(200%);
     -webkit-backdrop-filter: blur(28px) saturate(200%);
     border: none;
     outline: none;
-    box-shadow: 0 10px 30px -14px rgba(14, 36, 28, 0.18);
+    box-shadow:
+      0 10px 30px -14px rgba(20, 83, 59, 0.24),
+      inset 0 -1px 0 rgba(20, 83, 59, 0.14);
   }
 
   .dark .nav-glass {
@@ -115,6 +121,45 @@
     border: none;
     outline: none;
     box-shadow: 0 10px 32px -14px rgba(0, 0, 0, 0.38);
+  }
+
+  /* Smooth slider sheen & tactile press feedback for Navbar / CTA buttons */
+  .nav-btn-slide {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .nav-btn-slide::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      110deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.28) 50%,
+      transparent 80%
+    );
+    transform: translateX(-125%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .nav-btn-slide:hover::after,
+  .nav-btn-slide:active::after {
+    transform: translateX(125%);
+  }
+
+  .nav-btn-slide > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-btn-slide::after {
+      display: none;
+    }
   }
 
   /* Shared themed emerald glassmorphism for floating Support & AyurSaathi buttons */

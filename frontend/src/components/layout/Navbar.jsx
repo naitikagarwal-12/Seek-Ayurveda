@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Sun, Moon, Menu } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import SiteSidebar from './SiteSidebar';
+import BrandLogo from '../ui/BrandLogo';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', end: true },
@@ -28,9 +29,45 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [inHeroZone, setInHeroZone] = useState(location.pathname === '/');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navRef = useRef(null);
+  const itemRefs = useRef({});
+  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, opacity: 0 });
 
   const isHeroRoute = location.pathname === '/';
   const overDarkHero = isHeroRoute && inHeroZone;
+
+  const activeNavKey =
+    NAV_ITEMS.find((item) =>
+      item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
+    )?.to || null;
+
+  const updatePill = useCallback(() => {
+    const navEl = navRef.current;
+    const activeEl = activeNavKey ? itemRefs.current[activeNavKey] : null;
+    if (!navEl || !activeEl) {
+      setPillStyle((prev) => (prev.opacity === 0 ? prev : { ...prev, opacity: 0 }));
+      return;
+    }
+    setPillStyle({
+      left: activeEl.offsetLeft,
+      width: activeEl.offsetWidth,
+      opacity: 1,
+    });
+  }, [activeNavKey]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill, scrolled]);
+
+  useEffect(() => {
+    // Re-measure after the navbar shrink/expand transition finishes
+    const timer = window.setTimeout(updatePill, 520);
+    window.addEventListener('resize', updatePill, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', updatePill);
+    };
+  }, [updatePill, scrolled]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -83,28 +120,25 @@ export default function Navbar() {
           {/* Brand */}
           <Link
             to="/"
-            className="flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full pr-1"
+            className="inline-flex items-center gap-2.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full pr-1"
           >
             <span
-              className={`rounded-lg flex items-center justify-center shrink-0 transition-all duration-500 ${
-                scrolled ? 'w-7 h-7' : 'w-8 h-8'
+              className={`rounded-xl flex items-center justify-center shrink-0 transition-all duration-500 ${
+                scrolled ? 'w-7 h-7 p-1' : 'w-8 h-8 p-1'
               } ${
                 overDarkHero
-                  ? 'bg-white/15 text-[#FBF6D8] backdrop-blur-sm'
-                  : 'bg-primary text-on-primary'
+                  ? 'bg-white/15 backdrop-blur-sm'
+                  : 'bg-surface-subtle'
               }`}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
-                <path
-                  d="M12 6.5C9.2 9.5 9.2 14.5 12 17.5C14.8 14.5 14.8 9.5 12 6.5Z"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                />
-              </svg>
+              <BrandLogo
+                variant={overDarkHero ? 'light' : 'auto'}
+                className="w-full h-full"
+                alt="SeekAyurveda logo"
+              />
             </span>
             <span
-              className={`font-script font-normal leading-none tracking-normal pt-2 transition-all duration-500 ${
+              className={`font-script font-normal leading-none tracking-normal inline-block translate-y-[0.37em] transition-all duration-500 ${
                 scrolled ? 'text-[15.5px] sm:text-[17px]' : 'text-[18px] sm:text-[20px]'
               } ${overDarkHero ? 'text-[#FBF6D8]' : 'text-on-surface'}`}
             >
@@ -113,31 +147,49 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop Nav Links */}
+          {/* Desktop Nav Links with Smooth Sliding Active Pill */}
           <nav
+            ref={navRef}
             aria-label="Primary Navigation"
-            className={`hidden md:flex items-center min-w-0 transition-all duration-500 ${
+            className={`relative hidden md:flex items-center min-w-0 transition-all duration-500 ${
               scrolled ? 'gap-0 lg:gap-0.5' : 'gap-0.5 lg:gap-1.5'
             }`}
           >
+            {/* Shared sliding indicator pill */}
+            <span
+              aria-hidden="true"
+              style={{
+                transform: `translateX(${pillStyle.left}px)`,
+                width: `${pillStyle.width}px`,
+                opacity: pillStyle.opacity,
+              }}
+              className={`absolute left-0 top-0 bottom-0 rounded-full pointer-events-none will-change-transform transition-[transform,width,opacity,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                overDarkHero
+                  ? 'bg-white/20 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]'
+                  : 'bg-surface-subtle shadow-sm'
+              }`}
+            />
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
+                ref={(el) => {
+                  itemRefs.current[item.to] = el;
+                }}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-full font-label whitespace-nowrap shrink-0 will-change-transform transition-[background-color,color,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
+                  `relative z-10 rounded-full font-label whitespace-nowrap shrink-0 will-change-transform transition-[background-color,color,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] ${
                     scrolled
                       ? 'px-1.5 lg:px-2.5 py-1 text-[11.5px] lg:text-[12.5px]'
                       : 'px-2.5 lg:px-3 py-1.5 text-[12.5px] lg:text-[13px]'
                   } ${
                     isActive
                       ? overDarkHero
-                        ? 'bg-white/20 text-[#FBF6D8] font-medium'
-                        : 'bg-surface-subtle text-primary font-semibold'
+                        ? 'text-[#FBF6D8] font-medium'
+                        : 'text-primary font-semibold'
                       : overDarkHero
-                        ? 'text-[#F1F6F3] hover:text-white hover:bg-white/15'
-                        : 'text-on-surface hover:text-primary hover:bg-surface-subtle'
+                        ? 'text-[#F1F6F3] hover:text-white hover:bg-white/10'
+                        : 'text-on-surface hover:text-primary'
                   }`
                 }
               >
@@ -152,11 +204,11 @@ export default function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-              className={`inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
+              className={`nav-btn-slide inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/15 text-[#FBF6D8] hover:bg-white/25'
+                  ? 'bg-white/15 backdrop-blur-md text-[#FBF6D8] hover:bg-white/25'
                   : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
               }`}
             >
@@ -165,11 +217,11 @@ export default function Navbar() {
 
             <Link
               to={isAuthenticated ? '/profile' : '/auth'}
-              className={`hidden sm:inline-flex items-center gap-2 rounded-full font-label font-medium whitespace-nowrap will-change-transform transition-[background-color,color,opacity,transform,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] ${
+              className={`nav-btn-slide hidden sm:inline-flex items-center gap-2 rounded-full font-label font-medium whitespace-nowrap will-change-transform transition-[background-color,color,opacity,transform,padding,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.96] ${
                 scrolled ? 'px-3 py-1 text-[12.5px]' : 'px-4 py-1.5 text-[13px]'
               } ${
                 overDarkHero
-                  ? 'bg-[#FBF6D8] text-[#143B2E] hover:bg-white'
+                  ? 'bg-white/15 backdrop-blur-md text-[#FBF6D8] border border-white/25 hover:bg-white/25 shadow-[0_6px_20px_-8px_rgba(0,0,0,0.32)]'
                   : 'bg-primary text-on-primary hover:opacity-90'
               }`}
             >
@@ -200,11 +252,11 @@ export default function Navbar() {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className={`md:hidden inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
+              className={`nav-btn-slide md:hidden inline-flex items-center justify-center rounded-full outline-none will-change-transform transition-[background-color,color,transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 active:scale-95 ${
                 scrolled ? 'w-8 h-8' : 'w-9 h-9'
               } ${
                 overDarkHero
-                  ? 'bg-white/15 text-[#FBF6D8] hover:bg-white/25'
+                  ? 'bg-white/15 backdrop-blur-md text-[#FBF6D8] hover:bg-white/25'
                   : 'bg-surface-card text-on-surface hover:bg-surface-subtle'
               }`}
             >
