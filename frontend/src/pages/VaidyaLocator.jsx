@@ -7,11 +7,10 @@ import {
   X,
   Phone,
   Globe,
-  Navigation,
-  ChevronLeft,
-  ChevronRight,
+  ExternalLink,
   Video,
   CheckCircle2,
+  Navigation,
 } from 'lucide-react';
 import { vaidyaApi } from '../api/endpoints';
 import { useAuth } from '../context/AuthContext';
@@ -19,9 +18,24 @@ import { useToast } from '../context/ToastContext';
 import Badge from '../components/ui/Badge';
 import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
-import VaidyaGoogleMap from '../components/vaidyas/VaidyaGoogleMap';
 import { CardSkeleton } from '../components/ui/Skeleton';
-import { extractArray, extractPagination, formatLabel } from '../utils/format';
+import VaidyaGoogleMap from '../components/vaidyas/VaidyaGoogleMap';
+import { extractArray, formatLabel } from '../utils/format';
+
+const QUICK_CITIES = ['Jaipur', 'Kota', 'New Delhi', 'Mumbai', 'Bengaluru', 'Pune'];
+
+function approxDistanceKm(a, b) {
+  if (!a || !b) return Infinity;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  return 2 * 6371 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 
 export default function VaidyaLocator() {
   const { isAuthenticated } = useAuth();
@@ -31,20 +45,21 @@ export default function VaidyaLocator() {
   const [coords, setCoords] = useState(null); // { lat, lng }
   const [locating, setLocating] = useState(false);
   const [liveTracking, setLiveTracking] = useState(false);
-  const watchIdRef = useRef(null);
   const [specialization, setSpecialization] = useState('');
-  const [radiusKm, setRadiusKm] = useState(15);
   const [teleconsultOnly, setTeleconsultOnly] = useState(false);
 
   const [specOptions, setSpecOptions] = useState([]);
   const [vaidyas, setVaidyas] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [searchCenter, setSearchCenter] = useState(null); // [lng, lat]
+  const [resolvedLabel, setResolvedLabel] = useState('');
+  const [hasSearched, setHasSearched] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
-  const [radiusUsed, setRadiusUsed] = useState(null);
-  const [isFallbackTeleconsult, setIsFallbackTeleconsult] = useState(false);
+
+  const cardRefs = useRef(new Map());
+  const watchIdRef = useRef(null);
+  const lastTrackedFetchRef = useRef(null);
 
   // Register modal state
   const [showRegister, setShowRegister] = useState(false);
@@ -69,7 +84,6 @@ export default function VaidyaLocator() {
     teleconsultation_available: false,
   });
 
-  // Load distinct specializations from live DB
   useEffect(() => {
     vaidyaApi
       .specializations()
@@ -80,57 +94,114 @@ export default function VaidyaLocator() {
       .catch(() => setSpecOptions([]));
   }, []);
 
-  const searchVaidyas = useCallback(
-    async (targetPage = 1, overrideCoords = coords, overrideTeleconsult = teleconsultOnly) => {
+  const stopLiveTracking = useCallback(() => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    lastTrackedFetchRef.current = null;
+    setLiveTracking(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, []);
+
+  const runLiveSearch = useCallback(
+    async ({
+      nextQuery = query,
+      nextCoords = coords,
+      nextSpec = specialization,
+      nextTeleconsult = teleconsultOnly,
+    } = {}) => {
+      const trimmed = (nextQuery || '').trim();
+      if (!nextCoords && !trimmed && !nextTeleconsult) {
+        setVaidyas([]);
+        setSearchCenter(null);
+        setResolvedLabel('');
+        setHasSearched(false);
+        return;
+      }
+
       setLoading(true);
       setError(null);
+      setHasSearched(true);
+
       try {
         const params = {
-          radius_km: radiusKm,
-          teleconsult_only: overrideTeleconsult || undefined,
-          specialization: specialization || undefined,
-          page: targetPage,
+          specialization: nextSpec || undefined,
+          teleconsult_only: nextTeleconsult || undefined,
+          limit: 100,
         };
-        if (overrideCoords) {
-          params.lat = overrideCoords.lat;
-          params.lng = overrideCoords.lng;
-        } else if (query.trim()) {
-          if (/^\d{6}$/.test(query.trim())) {
-            params.pincode = query.trim();
+
+        if (nextCoords && !nextTeleconsult) {
+          params.lat = nextCoords.lat;
+          params.lng = nextCoords.lng;
+        } else if (trimmed && !nextTeleconsult) {
+          if (/^\d{6}$/.test(trimmed)) {
+            params.pincode = trimmed;
           } else {
-            params.city = query.trim();
+            params.city = trimmed;
           }
         }
+
         const res = await vaidyaApi.nearby(params);
-        const list = extractArray(res.data, ['vaidyas', 'items', 'results']);
+        const data = res.data || {};
+        const list = extractArray(data, ['items', 'vaidyas', 'results']);
+
         setVaidyas(list);
-        setSelectedId(list[0]?.id || list[0]?._id || list[0]?.external_id || null);
-        setRadiusUsed(res.data?.applied_radius_km ?? res.data?.radius_used_km ?? res.meta?.radius_km ?? null);
-        setIsFallbackTeleconsult(
-          res.data?.fallback_mode === 'teleconsultation' || Boolean(res.data?.teleconsultation_fallback)
+        setSearchCenter(Array.isArray(data.search_center) ? data.search_center : null);
+        setResolvedLabel(
+          [data.resolved_city, data.resolved_state].filter(Boolean).join(', ') || trimmed
         );
-        const pg = extractPagination(res.data, targetPage);
-        setPage(pg.page);
-        setTotalPages(pg.totalPages);
+        setSelectedId(list[0]?.id || list[0]?.external_id || null);
       } catch (err) {
-        setError(err.message || 'Unable to fetch nearby Vaidyas.');
+        setError(err.message || 'Unable to fetch live Ayurvedic centers right now.');
         setVaidyas([]);
       } finally {
         setLoading(false);
       }
     },
-    [coords, query, radiusKm, specialization, teleconsultOnly]
+    [coords, query, specialization, teleconsultOnly]
   );
 
+  // Re-run filter when specialization or teleconsult toggle changes after an active search
   useEffect(() => {
-    searchVaidyas(1);
+    if (hasSearched || teleconsultOnly) {
+      runLiveSearch({
+        nextQuery: query,
+        nextCoords: coords,
+        nextSpec: specialization,
+        nextTeleconsult: teleconsultOnly,
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [specialization, radiusKm, teleconsultOnly]);
+  }, [specialization, teleconsultOnly]);
 
   const handleSubmitSearch = (e) => {
     e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) {
+      toast.warning('Enter an Indian city or 6-digit pincode, or tap Use My GPS.');
+      return;
+    }
+    stopLiveTracking();
     setCoords(null);
-    searchVaidyas(1, null);
+    setTeleconsultOnly(false);
+    runLiveSearch({ nextQuery: trimmed, nextCoords: null, nextTeleconsult: false });
+  };
+
+  const handleQuickCity = (cityName) => {
+    stopLiveTracking();
+    setQuery(cityName);
+    setCoords(null);
+    setTeleconsultOnly(false);
+    runLiveSearch({ nextQuery: cityName, nextCoords: null, nextTeleconsult: false });
   };
 
   const handleUseLocation = () => {
@@ -147,72 +218,84 @@ export default function VaidyaLocator() {
         };
         setLocating(false);
         if (next.lat < 6 || next.lat > 38 || next.lng < 68 || next.lng > 98) {
-          toast.warning('Detected GPS is outside India. Enter an Indian city or pincode instead.');
+          toast.warning('Detected GPS is outside India. Search an Indian city or pincode instead.');
           return;
         }
         setCoords(next);
         setQuery('');
         setTeleconsultOnly(false);
-        toast.success(`Searching live clinics near ${next.lat}, ${next.lng}`);
-        searchVaidyas(1, next, false);
+        toast.success('Fetching live Ayurvedic centers around your GPS location...');
+        runLiveSearch({ nextQuery: '', nextCoords: next, nextTeleconsult: false });
       },
       (geoErr) => {
         setLocating(false);
         const msg =
           geoErr?.code === 1
-            ? 'Location permission denied. Allow GPS in browser settings or search by city.'
+            ? 'Location permission denied. Allow GPS in browser settings or enter your city.'
             : geoErr?.code === 3
-            ? 'GPS lookup timed out. Try again or enter your city/pincode.'
-            : 'Unable to detect location. Search by city or pincode instead.';
+            ? 'GPS lookup timed out. Try again or type your city name.'
+            : 'Unable to detect GPS location. Type your city name instead.';
         toast.error(msg);
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
   };
 
-  const stopLiveTracking = useCallback(() => {
-    if (watchIdRef.current !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
-    setLiveTracking(false);
-  }, []);
-
   const handleToggleLiveTracking = useCallback(() => {
     if (liveTracking) {
       stopLiveTracking();
-      toast.info('Live location tracking paused.');
+      toast.info('Live GPS tracking stopped.');
       return;
     }
     if (!navigator.geolocation) {
       toast.warning('Geolocation is not supported in this browser.');
       return;
     }
+
     setLiveTracking(true);
-    let initialSearched = false;
+    setQuery('');
+    setTeleconsultOnly(false);
+    toast.success('Live GPS tracking enabled.');
+
     watchIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const next = {
           lat: Number(pos.coords.latitude.toFixed(5)),
           lng: Number(pos.coords.longitude.toFixed(5)),
         };
+        if (next.lat < 6 || next.lat > 38 || next.lng < 68 || next.lng > 98) {
+          stopLiveTracking();
+          toast.warning('Detected GPS is outside India. Search an Indian city instead.');
+          return;
+        }
         setCoords(next);
-        if (!initialSearched) {
-          initialSearched = true;
-          setQuery('');
-          searchVaidyas(1, next);
-          toast.success('Real-time GPS tracking active.');
+        // Fetch live centers on first lock, then only if moved > 1 km to avoid API spam
+        if (approxDistanceKm(lastTrackedFetchRef.current, next) >= 1.0) {
+          lastTrackedFetchRef.current = next;
+          runLiveSearch({ nextQuery: '', nextCoords: next, nextTeleconsult: false });
         }
       },
-      () => {
+      (geoErr) => {
         stopLiveTracking();
-        toast.error('Location access denied. Search by city or pincode instead.');
+        const msg =
+          geoErr?.code === 1
+            ? 'Location permission denied. Enable GPS to use live tracking.'
+            : 'Live GPS signal interrupted.';
+        toast.error(msg);
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
     );
-  }, [liveTracking, stopLiveTracking, searchVaidyas, toast]);
+  }, [liveTracking, stopLiveTracking, toast, runLiveSearch]);
 
-  useEffect(() => () => stopLiveTracking(), [stopLiveTracking]);
+  const handleSelectVaidya = useCallback((vid, source = 'list') => {
+    setSelectedId(vid);
+    if (source === 'map') {
+      const cardEl = cardRefs.current.get(vid);
+      if (cardEl) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }, []);
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
@@ -232,7 +315,7 @@ export default function VaidyaLocator() {
       lngNum < 68 ||
       lngNum > 98
     ) {
-      toast.warning('Enter valid Indian coordinates (Lat 6–38, Lng 68–98) or click Use GPS.');
+      toast.warning('Enter valid Indian coordinates (Lat 6–38, Lng 68–98) or click Fill GPS.');
       return;
     }
     setSubmittingReg(true);
@@ -282,11 +365,10 @@ export default function VaidyaLocator() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Unified Editorial Header */}
       <PageHeader
         eyebrow="03 / Vaidya-Locator"
         title="Vaidya-Locator"
-        description="NCISM-registered Ayurvedic practitioners, clinics, and Panchakarma centers."
+        description="Live directory of Ayurvedic doctors, clinics, hospitals, and Panchakarma centers across any Indian city."
         actions={
           <button
             type="button"
@@ -304,20 +386,111 @@ export default function VaidyaLocator() {
         }
       />
 
-      {isFallbackTeleconsult && (
-        <div className="p-3.5 rounded-md bg-moderate-tint text-moderate flex items-center gap-2.5 text-body-sm">
-          <Video className="w-4 h-4 shrink-0" />
-          <span>
-            No physical clinics found within 200 km. Showing verified teleconsultation practitioners
-            instead.
-          </span>
-        </div>
-      )}
+      {/* Full-Width Live Search & Filter Bar (Distance filter removed) */}
+      <form onSubmit={handleSubmitSearch} className="card-flat p-4 flex flex-col gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+          <div className="md:col-span-5 relative flex items-center">
+            <Search className="w-4 h-4 text-on-surface-muted absolute left-3 pointer-events-none" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Enter Indian city or 6-digit pincode (e.g., Jaipur, Kota, 302006)"
+              aria-label="City or Pincode"
+              className="input-clinical pl-9 pr-3 py-2 text-body-sm w-full"
+            />
+          </div>
 
-      {/* 2-Column Split Layout */}
+          <select
+            aria-label="Specialization"
+            value={specialization}
+            onChange={(e) => setSpecialization(e.target.value)}
+            className="md:col-span-3 input-clinical px-3 py-2 text-body-sm"
+          >
+            <option value="">All Specializations</option>
+            {specOptions.map((item) => {
+              const name =
+                typeof item === 'string' ? item : item.name || item.specialization || item._id;
+              return (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              );
+            })}
+          </select>
+
+          <div className="md:col-span-4 flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <button
+              type="button"
+              disabled={locating}
+              onClick={handleUseLocation}
+              className="btn-secondary flex-1 justify-center py-2 text-label-sm"
+            >
+              <LocateFixed className={`w-4 h-4 ${locating ? 'animate-pulse' : ''}`} />
+              <span>{locating ? 'Locating...' : 'Use My GPS'}</span>
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-primary flex-1 justify-center py-2 text-label-sm"
+            >
+              <span>{loading ? 'Searching...' : 'Find Live'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-outline">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[11px] text-on-surface-muted mr-1">
+              Popular cities:
+            </span>
+            {QUICK_CITIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => handleQuickCity(c)}
+                className="px-2.5 py-0.5 rounded-full bg-surface-subtle border border-outline font-label text-[12px] text-on-surface-muted hover:text-primary hover:border-primary transition-colors"
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {coords && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopLiveTracking();
+                  setCoords(null);
+                  setVaidyas([]);
+                  setHasSearched(false);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-safe-tint text-safe font-mono text-[11px]"
+              >
+                <span>
+                  GPS: {coords.lat}, {coords.lng}
+                </span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            <label className="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface cursor-pointer">
+              <input
+                type="checkbox"
+                checked={teleconsultOnly}
+                onChange={(e) => setTeleconsultOnly(e.target.checked)}
+                className="rounded text-primary border-outline focus:ring-primary"
+              />
+              <span>Teleconsult Only</span>
+            </label>
+          </div>
+        </div>
+      </form>
+
+      {/* 2-Column Split: Synced Cards + Live Hybrid Map */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Structured Vaidya Cards */}
-        <div className="lg:col-span-6 flex flex-col gap-4">
+        {/* Left: Live Vaidya & Ayurvedic Centers List */}
+        <div className="lg:col-span-5 flex flex-col gap-3.5 lg:max-h-[650px] lg:overflow-y-auto lg:pr-1">
           {loading ? (
             <>
               <CardSkeleton lines={3} />
@@ -328,260 +501,193 @@ export default function VaidyaLocator() {
             <EmptyState
               icon={MapPin}
               tone="risk"
-              title="Search failed"
+              title="Live search failed"
               description={error}
               action={
-                <button type="button" onClick={() => searchVaidyas(page)} className="btn-secondary">
+                <button type="button" onClick={() => runLiveSearch()} className="btn-secondary">
                   Retry
+                </button>
+              }
+            />
+          ) : !hasSearched ? (
+            <EmptyState
+              icon={Navigation}
+              title="Search any city or use live GPS"
+              description="Enter your city or pincode above, pick a popular city, or click Use My GPS to fetch live Ayurvedic doctors, clinics, and Panchakarma centers."
+              action={
+                <button type="button" onClick={handleUseLocation} className="btn-primary">
+                  <LocateFixed className="w-4 h-4" />
+                  <span>Detect My Location</span>
                 </button>
               }
             />
           ) : vaidyas.length === 0 ? (
             <EmptyState
               icon={MapPin}
-              title="No practitioners found"
-              description="Try entering a city or pincode (e.g., 302006 or Jaipur), expanding the search radius, or enabling Teleconsult Only."
+              title="No mapped Ayurvedic centers found here"
+              description={`No live OpenStreetMap Ayurvedic listings matched${
+                resolvedLabel ? ` in ${resolvedLabel}` : ''
+              }${specialization ? ` for ${specialization}` : ''}. Try clearing the specialization filter or searching a nearby major city.`}
             />
           ) : (
             <>
               <div className="flex items-center justify-between text-mono-sm font-mono text-on-surface-muted px-0.5">
                 <span>
-                  {vaidyas.length} {vaidyas.length === 1 ? 'listing' : 'listings'} shown
+                  {vaidyas.length} live {vaidyas.length === 1 ? 'center' : 'centers'}
+                  {resolvedLabel ? ` in ${resolvedLabel}` : ''}
                 </span>
-                {radiusUsed && <span>Radius: {radiusUsed} km</span>}
+                <span className="text-[11px]">Live OSM</span>
               </div>
 
-              {vaidyas.map((v) => {
+              {vaidyas.map((v, idx) => {
                 const vid = v.id || v._id || v.external_id;
                 const active = vid === selectedId;
+                const fullAddress = [
+                  v.address?.line1,
+                  v.address?.city,
+                  v.address?.state,
+                  v.address?.pincode,
+                ]
+                  .filter(Boolean)
+                  .join(', ');
+
                 return (
                   <article
                     key={vid}
-                    onClick={() => setSelectedId(vid)}
-                    className={`card-flat p-5 flex flex-col gap-4 cursor-pointer transition-colors ${
-                      active ? 'border-primary' : 'hover:border-primary/60'
+                    ref={(el) => {
+                      if (el) cardRefs.current.set(vid, el);
+                      else cardRefs.current.delete(vid);
+                    }}
+                    onClick={() => handleSelectVaidya(vid, 'list')}
+                    className={`card-flat p-4 sm:p-5 flex flex-col gap-3 cursor-pointer transition-all ${
+                      active
+                        ? 'border-primary ring-1 ring-primary/30 bg-surface-card'
+                        : 'hover:border-primary/60'
                     }`}
                   >
                     <header className="flex items-start justify-between gap-3">
-                      <div className="flex flex-col gap-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="font-title text-title-lg text-on-surface">{v.name}</h2>
-                          {v.verified && (
-                            <Badge tone="safe">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Verified</span>
-                            </Badge>
-                          )}
-                        </div>
-                        <span className="font-body text-body-sm text-on-surface-muted">
-                          {(v.qualifications || []).join(', ') || formatLabel(v.facility_type)}
-                          {v.registration_number && (
-                            <>
-                              {' '}
-                              • <span className="font-mono text-mono-sm">{v.registration_number}</span>
-                            </>
-                          )}
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`mt-0.5 w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-mono text-[11px] font-bold ${
+                            active
+                              ? 'bg-secondary text-white'
+                              : 'bg-primary text-on-primary'
+                          }`}
+                        >
+                          {idx + 1}
                         </span>
+                        <div className="flex flex-col gap-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="font-title text-title-md text-on-surface leading-snug">
+                              {v.name}
+                            </h2>
+                            {v.source === 'self_registered' && v.verified && (
+                              <Badge tone="safe">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Verified</span>
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="font-body text-[12.5px] text-on-surface-muted">
+                            {formatLabel(v.facility_type)}
+                            {v.contact?.timings ? ` • ${v.contact.timings}` : ''}
+                          </span>
+                        </div>
                       </div>
                       {typeof v.consultation_fee_inr === 'number' && (
-                        <span className="font-mono text-title-md text-on-surface tabular-nums whitespace-nowrap">
+                        <span className="font-mono text-title-sm text-on-surface tabular-nums whitespace-nowrap">
                           ₹{v.consultation_fee_inr}
                         </span>
                       )}
                     </header>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {(v.specializations || []).map((sp) => (
-                        <Badge key={sp} tone="neutral">
-                          {sp}
-                        </Badge>
-                      ))}
-                      {v.teleconsultation_available && (
-                        <Badge tone="safe">
-                          <Video className="w-3 h-3" />
-                          <span>Teleconsult</span>
-                        </Badge>
-                      )}
+                    {/* Full Street Address */}
+                    <div className="flex items-start gap-2 text-body-sm text-on-surface-muted bg-surface rounded-md px-3 py-2 border border-outline/70">
+                      <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span className="leading-snug">{fullAddress}</span>
                     </div>
 
-                    <div className="pt-3 border-t border-outline flex flex-wrap items-center justify-between gap-2 text-body-sm text-on-surface-muted">
-                      <span>
-                        {[v.address?.line1, v.address?.city, v.address?.state, v.contact?.timings]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(v.specializations || []).map((sp) => (
+                          <Badge key={sp} tone="neutral">
+                            {sp}
+                          </Badge>
+                        ))}
+                        {v.teleconsultation_available && (
+                          <Badge tone="safe">
+                            <Video className="w-3 h-3" />
+                            <span>Teleconsult</span>
+                          </Badge>
+                        )}
+                      </div>
                       {typeof v.distance_km === 'number' && (
-                        <span className="font-mono text-mono-sm tabular-nums whitespace-nowrap">
+                        <span className="font-mono text-[11.5px] text-on-surface-muted tabular-nums whitespace-nowrap">
                           {v.distance_km.toFixed(1)} km
                         </span>
                       )}
                     </div>
 
-                    {(v.contact?.phone || v.contact?.website || (Array.isArray(v.location?.coordinates) && v.location.coordinates.length === 2)) && (
-                      <div className="flex flex-wrap items-center gap-4 text-label-sm font-label">
-                        {v.contact?.phone && (
+                    <div className="pt-2.5 border-t border-outline flex flex-wrap items-center gap-4 text-label-sm font-label">
+                      {v.contact?.phone && (
+                        <a
+                          href={`tel:${v.contact.phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 text-primary hover:underline font-mono text-mono-sm"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>{v.contact.phone}</span>
+                        </a>
+                      )}
+                      {v.contact?.website && (
+                        <a
+                          href={v.contact.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 text-primary hover:underline"
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          <span>Website</span>
+                        </a>
+                      )}
+                      {Array.isArray(v.location?.coordinates) &&
+                        v.location.coordinates.length === 2 && (
                           <a
-                            href={`tel:${v.contact.phone}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-primary hover:underline font-mono text-mono-sm"
-                          >
-                            <Phone className="w-3.5 h-3.5" />
-                            <span>{v.contact.phone}</span>
-                          </a>
-                        )}
-                        {v.contact?.website && (
-                          <a
-                            href={v.contact.website}
+                            href={`https://www.google.com/maps/search/?api=1&query=${v.location.coordinates[1]},${v.location.coordinates[0]}`}
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1.5 text-primary hover:underline"
                           >
-                            <Globe className="w-3.5 h-3.5" />
-                            <span>Website</span>
-                          </a>
-                        )}
-                        {Array.isArray(v.location?.coordinates) && v.location.coordinates.length === 2 && (
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${v.location.coordinates[1]},${v.location.coordinates[0]}${coords ? `&origin=${coords.lat},${coords.lng}` : ''}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-primary hover:underline"
-                          >
-                            <Navigation className="w-3.5 h-3.5" />
+                            <ExternalLink className="w-3.5 h-3.5" />
                             <span>Directions</span>
                           </a>
                         )}
-                      </div>
-                    )}
+                    </div>
                   </article>
                 );
               })}
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => searchVaidyas(page - 1)}
-                    className="btn-secondary py-1.5 px-3"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Prev</span>
-                  </button>
-                  <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => searchVaidyas(page + 1)}
-                    className="btn-secondary py-1.5 px-3"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
             </>
           )}
         </div>
 
-        {/* Right: Architectural Coordinate Map with Glassmorphic Floating Filter Bar */}
-        <div className="lg:col-span-6 lg:sticky lg:top-24 relative rounded-2xl border border-outline bg-surface-subtle min-h-[380px] sm:min-h-[440px] lg:min-h-[480px] overflow-hidden flex flex-col justify-between p-3.5 sm:p-4 shadow-[0_6px_26px_-16px_rgba(16,42,33,0.16)]">
-          {/* Glassmorphic Floating Filter Bar */}
-          <form
-            onSubmit={handleSubmitSearch}
-            className="relative z-20 glass-chrome border border-outline rounded-md p-2.5 grid grid-cols-2 sm:grid-cols-12 gap-2 items-center"
-          >
-            <div className="col-span-2 sm:col-span-5 relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-on-surface-muted absolute left-2.5 pointer-events-none" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="e.g., 302006 or Jaipur"
-                aria-label="City or Pincode"
-                className="input-clinical pl-8 pr-2 py-1.5 text-body-sm"
-              />
-            </div>
+        {/* Right: Synced Hybrid Map (Google Maps SDK if key set, else Free Multi-Pin Leaflet) */}
+        <div className="lg:col-span-7 lg:sticky lg:top-24 card-flat p-3 flex flex-col">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="font-label text-label-sm text-on-surface">
+              {resolvedLabel ? `Live Map — ${resolvedLabel}` : 'Interactive City Map'}
+            </span>
+            <span className="font-mono text-[11px] text-on-surface-muted">
+              Click any pin or card to sync
+            </span>
+          </div>
 
-            <select
-              aria-label="Specialization"
-              value={specialization}
-              onChange={(e) => setSpecialization(e.target.value)}
-              className="col-span-1 sm:col-span-4 input-clinical px-2 py-1.5 text-body-sm"
-            >
-              <option value="">All Specializations</option>
-              {specOptions.map((item) => {
-                const name = typeof item === 'string' ? item : item.name || item.specialization || item._id;
-                const count = typeof item === 'object' ? item.count : null;
-                return (
-                  <option key={name} value={name}>
-                    {count !== null && count !== undefined ? `${name} (${count})` : name}
-                  </option>
-                );
-              })}
-            </select>
-
-            <select
-              aria-label="Radius"
-              value={radiusKm}
-              onChange={(e) => setRadiusKm(Number(e.target.value))}
-              className="col-span-1 sm:col-span-3 input-clinical px-2 py-1.5 font-mono text-mono-sm"
-            >
-              <option value={15}>15 km</option>
-              <option value={50}>50 km</option>
-              <option value={200}>200 km</option>
-            </select>
-
-            <div className="col-span-2 sm:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={teleconsultOnly}
-                    onChange={(e) => setTeleconsultOnly(e.target.checked)}
-                    className="rounded text-primary border-outline focus:ring-primary"
-                  />
-                  <span>Teleconsult Only</span>
-                </label>
-                <button
-                  type="button"
-                  disabled={locating}
-                  onClick={handleUseLocation}
-                  className="inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline disabled:opacity-50"
-                >
-                  <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-pulse' : ''}`} />
-                  <span>{locating ? 'Locating...' : coords ? 'Refresh GPS' : 'Use GPS'}</span>
-                </button>
-                {coords && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCoords(null);
-                      searchVaidyas(1, null);
-                    }}
-                    title="Clear GPS filter"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-safe-tint text-safe font-mono text-[11px]"
-                  >
-                    <span>GPS: {coords.lat}, {coords.lng}</span>
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-              <button type="submit" className="btn-primary py-1 px-3 text-label-sm">
-                Search
-              </button>
-            </div>
-          </form>
-
-          {/* Live Real-Time Google Maps View */}
           <VaidyaGoogleMap
             vaidyas={vaidyas}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={handleSelectVaidya}
+            searchCenter={searchCenter}
             userCoords={coords}
             liveTracking={liveTracking}
             onToggleLiveTracking={handleToggleLiveTracking}
@@ -609,7 +715,9 @@ export default function VaidyaLocator() {
                   Register Your Practice
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-muted">
-                  New submissions are saved with <code className="font-mono text-mono-sm">verified: false</code> pending admin review.
+                  New submissions are saved with{' '}
+                  <code className="font-mono text-mono-sm">verified: false</code> pending admin
+                  review.
                 </p>
               </div>
               <button
@@ -624,7 +732,9 @@ export default function VaidyaLocator() {
 
             <form className="grid grid-cols-1 sm:grid-cols-2 gap-4" onSubmit={handleRegisterSubmit}>
               <label className="sm:col-span-2 flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface">Practitioner / Clinic Name</span>
+                <span className="font-label text-label-sm text-on-surface">
+                  Practitioner / Clinic Name
+                </span>
                 <input
                   required
                   value={regForm.name}
@@ -649,7 +759,9 @@ export default function VaidyaLocator() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface">NCISM Registration No.</span>
+                <span className="font-label text-label-sm text-on-surface">
+                  NCISM Registration No.
+                </span>
                 <input
                   required
                   value={regForm.registration_number}
@@ -660,7 +772,9 @@ export default function VaidyaLocator() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface">Qualifications (comma-separated)</span>
+                <span className="font-label text-label-sm text-on-surface">
+                  Qualifications (comma-separated)
+                </span>
                 <input
                   required
                   value={regForm.qualifications}
@@ -671,7 +785,9 @@ export default function VaidyaLocator() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface">Specializations (comma-separated)</span>
+                <span className="font-label text-label-sm text-on-surface">
+                  Specializations (comma-separated)
+                </span>
                 <input
                   required
                   value={regForm.specializations}
@@ -742,7 +858,10 @@ export default function VaidyaLocator() {
                         }));
                         toast.success('Coordinates filled from GPS.');
                       },
-                      () => toast.error('Location permission denied. Enter latitude & longitude manually.')
+                      () =>
+                        toast.error(
+                          'Location permission denied. Enter latitude & longitude manually.'
+                        )
                     );
                   }}
                   className="btn-secondary w-full py-2 text-label-sm"
@@ -794,7 +913,9 @@ export default function VaidyaLocator() {
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface">Consultation Fee (INR)</span>
+                <span className="font-label text-label-sm text-on-surface">
+                  Consultation Fee (INR)
+                </span>
                 <input
                   type="number"
                   min={0}

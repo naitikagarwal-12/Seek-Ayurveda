@@ -59,6 +59,9 @@ export const pantryApi = {
       `/api/v1/pantry/bookmarks/${logId}`,
       typeof isBookmarked === 'boolean' ? { is_bookmarked: isBookmarked } : {}
     ),
+  savedRecipes: (params = {}) => apiClient.get('/api/v1/pantry/saved-recipes', { params }),
+  saveRecipe: (payload) => apiClient.post('/api/v1/pantry/saved-recipes', payload),
+  deleteSavedRecipe: (bookmarkId) => apiClient.delete(`/api/v1/pantry/saved-recipes/${bookmarkId}`),
 };
 
 /**
@@ -78,7 +81,7 @@ export const infoHubApi = {
 };
 
 /**
- * AyurSaathi (Botpress Bridge & Bookmarks)
+ * AyurSaathi (Botpress Context Bridge)
  */
 export const ayursaathiApi = {
   context: () => apiClient.get('/api/v1/ayursaathi/context'),

@@ -44,7 +44,16 @@ class VaidyaSearchResponse(BaseModel):
     search_center: list[float] | None = None
     applied_radius_km: int | None = None
     radius_expanded: bool = False
-    fallback_mode: Literal["nearby", "radius_expanded", "teleconsultation", "directory"] = "nearby"
+    resolved_city: str | None = None
+    resolved_state: str | None = None
+    fallback_mode: Literal[
+        "live_city",
+        "live_gps",
+        "nearby",
+        "radius_expanded",
+        "teleconsultation",
+        "directory",
+    ] = "live_city"
 
 
 class VaidyaRegisterRequest(BaseModel):

@@ -11,8 +11,7 @@ from app.models.vaidya import (
     VaidyaRegisterResponse,
     VaidyaSearchResponse,
 )
-from app.services.vaidya.geo_service import list_specializations, search_vaidyas
-from app.services.vaidya.geocode_service import geocode_india_location
+from app.services.vaidya.geo_service import list_specializations, search_vaidyas_live
 
 router = APIRouter(prefix="/api/v1/vaidyas", tags=["Vaidya-Locator"])
 
@@ -26,41 +25,37 @@ async def get_nearby_vaidyas(
     city: str | None = Query(default=None, max_length=100),
     pincode: str | None = Query(default=None, max_length=10),
     specialization: str | None = Query(default=None, max_length=100),
-    radius_km: int = Query(default=15, ge=1, le=500),
+    radius_km: int | None = Query(default=None, ge=1, le=500),
     teleconsult_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
-    limit: int = Query(default=20, ge=1, le=50),
+    limit: int = Query(default=50, ge=1, le=100),
     db: AsyncDatabase = Depends(get_db),
 ):
-    source_tier = "db_verified"
-
     if (lat is None) != (lng is None):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Provide both 'lat' and 'lng', or use 'city'/'pincode'.",
         )
 
-    if lat is None and lng is None and not teleconsult_only and (city or pincode):
-        coords = await geocode_india_location(db, city=city, pincode=pincode)
-        if coords is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Could not locate that Indian city or pincode. Try another nearby city.",
-            )
-        lng, lat = coords
-        source_tier = "db_plus_geocode"
-
-    result = await search_vaidyas(
+    result = await search_vaidyas_live(
         db=db,
         lng=lng,
         lat=lat,
+        city=city,
+        pincode=pincode,
         specialization=specialization,
-        radius_km=radius_km,
         teleconsult_only=teleconsult_only,
         page=page,
         limit=limit,
-        city_hint=city,
     )
+
+    if (city or pincode) and result.search_center is None and not teleconsult_only:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Could not locate that Indian city or pincode. Please check the spelling and try again.",
+        )
+
+    source_tier = "db_verified" if teleconsult_only else "live_osm"
     return APIResponse(data=result, meta=MetaInfo(source_tier=source_tier))
 
 
