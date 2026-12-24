@@ -12,8 +12,9 @@ OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 INDIA_POST_PINCODE_URL = "https://api.postalpincode.in/pincode/{pincode}"
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
+PHOTON_SEARCH_URL = "https://photon.komoot.io/api"
 
-# Fast global public Overpass endpoints (raced with hedged fallback; avoids stalled mirrors)
+# Fast global public Overpass endpoints (raced with hedged fallback)
 OVERPASS_ENDPOINTS = (
     "https://overpass.private.coffee/api/interpreter",
     "https://overpass-api.de/api/interpreter",
@@ -30,7 +31,7 @@ _GEO_CACHE: dict[str, tuple[float, dict | None]] = {}
 LIVE_CACHE_TTL_SECONDS = 1200  # 20 minutes
 GEO_CACHE_TTL_SECONDS = 3600   # 60 minutes
 MAX_CACHE_ENTRIES = 150
-REQUEST_TIME_BUDGET_SECONDS = 18.0
+REQUEST_TIME_BUDGET_SECONDS = 20.0
 
 # Built-in instant directory of major Indian cities (key -> (canonical_name, state, lat, lng, is_major_hub))
 INDIAN_CITIES: dict[str, tuple[str, str, float, float, bool]] = {
@@ -141,10 +142,22 @@ AYURVEDA_NAME_RE = re.compile(
     r"ayurved\w*|vaidya\w*|panchakarma|patanjali|kottakkal|"
     r"arya\s+vaidya|ayush|chikitsalaya|aushadhalaya|rasashala|bams|"
     r"jiva\s+ayurved\w*|sri\s+sri\s+tattva|baidyanath|kerala\s+ayurved\w*|dabur\s+clinic|"
-    r"himalaya\s+wellness|zandu|hamdard"
+    r"himalaya\s+wellness|zandu|hamdard|dhanwantari|dhanvantari|charaka|sushruta"
     r")\b",
     re.IGNORECASE,
 )
+
+EXCLUDED_OSM_KEYS = {
+    "highway",
+    "railway",
+    "waterway",
+    "natural",
+    "landuse",
+    "boundary",
+    "place",
+    "public_transport",
+    "route",
+}
 
 EXCLUDED_OSM_VALUES = {
     "restaurant",
@@ -160,6 +173,7 @@ EXCLUDED_OSM_VALUES = {
     "department_store",
     "mall",
     "bus_stop",
+    "bus_station",
     "fuel",
     "bank",
     "atm",
@@ -241,7 +255,6 @@ def _nearest_known_city(lat: float, lng: float) -> tuple[str, str, float]:
 
 
 async def _geocode_via_open_meteo(query_text: str) -> dict | None:
-    """Fast, free, cloud-IP friendly Indian city/town geocoder via Open-Meteo."""
     params = {
         "name": query_text,
         "count": 5,
@@ -272,7 +285,6 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
 
 
 async def _resolve_india_pincode(pincode: str) -> dict | None:
-    """Resolves a 6-digit Indian pincode via India Post API + Open-Meteo coordinates."""
     try:
         async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": USER_AGENT}) as client:
             resp = await client.get(INDIA_POST_PINCODE_URL.format(pincode=pincode))
@@ -363,7 +375,6 @@ async def resolve_india_city_or_pincode(
 
     info = None
 
-    # Tier 1: Instant built-in Indian city table (0 ms, never blocked)
     if clean_key in INDIAN_CITIES:
         cname, cstate, lat, lng, _ = INDIAN_CITIES[clean_key]
         info = {
@@ -374,15 +385,12 @@ async def resolve_india_city_or_pincode(
             "state": cstate,
         }
 
-    # Tier 2: 6-digit Indian pincode via India Post
     if info is None and re.fullmatch(r"\d{6}", clean_key):
         info = await _resolve_india_pincode(clean_key)
 
-    # Tier 3: Open-Meteo Geocoding API (fast, free, cloud-IP friendly)
     if info is None:
         info = await _geocode_via_open_meteo(clean_key)
 
-    # Tier 4: Nominatim fallback
     if info is None:
         info = await _geocode_via_nominatim(raw)
 
@@ -423,7 +431,6 @@ async def reverse_geocode_india(lat: float, lng: float) -> dict:
     except (httpx.HTTPError, ValueError):
         pass
 
-    # Instant fallback if Nominatim blocks or stalls on cloud IP
     if not city_name:
         nearest_city, nearest_state, dist_km = _nearest_known_city(lat, lng)
         city_name = nearest_city if dist_km <= 35 else f"Near {nearest_city}"
@@ -477,6 +484,48 @@ def _clean_text(val: str | None, fallback: str, max_len: int) -> str:
     return text[:max_len]
 
 
+def _classify_facility_and_specs(
+    name: str,
+    amenity: str = "",
+    healthcare: str = "",
+    speciality: str = "",
+    shop: str = "",
+) -> tuple[str, list[str]]:
+    name_low = name.lower()
+    if "panchakarma" in name_low or "panchakarma" in speciality:
+        facility_type = "panchakarma_center"
+    elif amenity == "hospital" or healthcare == "hospital" or "hospital" in name_low or "college" in name_low:
+        facility_type = "hospital"
+    elif (
+        amenity == "doctors"
+        or healthcare == "doctor"
+        or name_low.startswith(("dr.", "dr ", "vaidya "))
+    ):
+        facility_type = "practitioner"
+    else:
+        facility_type = "clinic"
+
+    specializations = ["General Ayurveda"]
+    if facility_type == "panchakarma_center" or "panchakarma" in name_low:
+        specializations.append("Panchakarma")
+    if facility_type == "hospital":
+        specializations.append("Ayurvedic Hospital")
+    if any(k in name_low for k in ("skin", "derma", "kushtha")):
+        specializations.append("Skin Care")
+    if any(k in name_low for k in ("joint", "ortho", "spine", "arthritis", "pain")):
+        specializations.append("Joint Care")
+    if any(k in name_low for k in ("gastro", "digest", "stomach", "liver")):
+        specializations.append("Digestive Disorders")
+    if any(k in name_low for k in ("women", "gynae", "maternity", "streeroga")):
+        specializations.append("Women's Health")
+    if amenity == "pharmacy" or shop in ("herbalist", "chemist", "health_food", "medical_supply") or any(
+        k in name_low for k in ("aushadhalaya", "pharmacy", "medical", "store", "dispensary", "patanjali")
+    ):
+        specializations.append("Herbal Dispensary")
+
+    return facility_type, list(dict.fromkeys(specializations))
+
+
 def _build_full_address(tags: dict, fallback_city: str, fallback_state: str) -> dict:
     city = _clean_text(
         tags.get("addr:city")
@@ -520,6 +569,158 @@ def _build_full_address(tags: dict, fallback_city: str, fallback_state: str) -> 
     }
 
 
+# ---------------------------------------------------------------------------
+# ENGINE 1: PHOTON (Fast OpenSearch-backed live OpenStreetMap place search)
+# ---------------------------------------------------------------------------
+def _parse_photon_feature(
+    feature: dict,
+    bbox: tuple[float, float, float, float],
+    ref_lat: float,
+    ref_lng: float,
+    city_hint: str | None = None,
+    state_hint: str | None = None,
+) -> VaidyaCard | None:
+    coords = (feature.get("geometry") or {}).get("coordinates") or []
+    if len(coords) != 2:
+        return None
+    el_lng, el_lat = float(coords[0]), float(coords[1])
+    south, west, north, east = bbox
+    if not (south <= el_lat <= north and west <= el_lng <= east):
+        return None
+    if not (6.0 <= el_lat <= 38.0 and 68.0 <= el_lng <= 98.0):
+        return None
+
+    props = feature.get("properties") or {}
+    name = re.sub(r"\s+", " ", (props.get("name") or "")).strip()
+    if len(name) < 3:
+        return None
+
+    osm_key = (props.get("osm_key") or "").lower()
+    osm_val = (props.get("osm_value") or "").lower()
+    if osm_key in EXCLUDED_OSM_KEYS or osm_val in EXCLUDED_OSM_VALUES:
+        return None
+
+    if not AYURVEDA_NAME_RE.search(name):
+        return None
+
+    amenity = osm_val if osm_key == "amenity" else ""
+    healthcare = osm_val if osm_key == "healthcare" else ""
+    shop = osm_val if osm_key == "shop" else ""
+    facility_type, specializations = _classify_facility_and_specs(
+        name=name, amenity=amenity, healthcare=healthcare, shop=shop
+    )
+
+    city = _clean_text(
+        props.get("city") or props.get("county") or city_hint,
+        fallback=city_hint or "India",
+        max_len=100,
+    )
+    state = _clean_text(
+        props.get("state") or state_hint,
+        fallback=state_hint or "India",
+        max_len=100,
+    )
+    raw_pin = re.sub(r"\D+", "", str(props.get("postcode") or ""))
+    pincode = raw_pin[:10] if len(raw_pin) == 6 else None
+
+    addr_parts = [
+        props.get("housenumber"),
+        props.get("street"),
+        props.get("locality") or props.get("district"),
+    ]
+    deduped = []
+    for p in addr_parts:
+        cleaned = re.sub(r"\s+", " ", str(p or "")).strip(" ,")
+        if cleaned and cleaned.lower() not in {d.lower() for d in deduped}:
+            deduped.append(cleaned)
+    line1 = _clean_text(", ".join(deduped), fallback=f"{city}, {state}", max_len=250)
+
+    type_map = {"N": "node", "W": "way", "R": "relation"}
+    elem_type = type_map.get(str(props.get("osm_type") or "").upper(), "node")
+    elem_id = props.get("osm_id") or abs(hash((name.lower(), round(el_lat, 4), round(el_lng, 4))))
+    ext_id = f"osm_{elem_type}_{elem_id}"
+
+    return VaidyaCard(
+        id=ext_id,
+        external_id=ext_id,
+        name=name[:150],
+        facility_type=facility_type,
+        qualifications=["OpenStreetMap Live Listing"],
+        specializations=specializations,
+        languages=["Hindi", "English"],
+        address=VaidyaAddress(line1=line1, city=city, state=state, pincode=pincode),
+        location=GeoPoint(type="Point", coordinates=[round(el_lng, 6), round(el_lat, 6)]),
+        contact=VaidyaContact(),
+        teleconsultation_available=False,
+        consultation_fee_inr=None,
+        verified=True,
+        distance_km=_haversine_km(ref_lat, ref_lng, el_lat, el_lng),
+        source="openstreetmap_live",
+        attribution="© OpenStreetMap contributors (ODbL)",
+        schema_version=1,
+        metadata={"osm_type": elem_type, "osm_id": elem_id, "engine": "photon"},
+    )
+
+
+async def _query_photon_live(
+    bbox: tuple[float, float, float, float],
+    ref_lat: float,
+    ref_lng: float,
+    city_hint: str | None = None,
+    state_hint: str | None = None,
+    timeout_s: float = 5.0,
+) -> list[VaidyaCard]:
+    """Queries Photon (OpenSearch over live OSM data) inside the city bbox (~300ms)."""
+    south, west, north, east = bbox
+    # Photon bbox order is minLon,minLat,maxLon,maxLat
+    bbox_param = f"{west},{south},{east},{north}"
+    center_lat = round((south + north) / 2.0, 5)
+    center_lng = round((west + east) / 2.0, 5)
+
+    queries = ("ayurveda", "panchakarma", "patanjali")
+    headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
+
+    async def _fetch_term(client: httpx.AsyncClient, term: str) -> list[dict]:
+        try:
+            resp = await client.get(
+                PHOTON_SEARCH_URL,
+                params={
+                    "q": term,
+                    "lat": center_lat,
+                    "lon": center_lng,
+                    "bbox": bbox_param,
+                    "limit": 25,
+                    "lang": "en",
+                },
+            )
+            if resp.status_code == 200:
+                return resp.json().get("features") or []
+        except (httpx.HTTPError, ValueError, OSError):
+            pass
+        return []
+
+    async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
+        batches = await asyncio.gather(*(_fetch_term(client, q) for q in queries))
+
+    cards: list[VaidyaCard] = []
+    for features in batches:
+        for feat in features:
+            card = _parse_photon_feature(
+                feat,
+                bbox=bbox,
+                ref_lat=ref_lat,
+                ref_lng=ref_lng,
+                city_hint=city_hint,
+                state_hint=state_hint,
+            )
+            if card:
+                cards.append(card)
+    return cards
+
+
+# ---------------------------------------------------------------------------
+# ENGINE 2: OVERPASS (Richer OSM tags: phone, website, opening_hours)
+# ---------------------------------------------------------------------------
 def _parse_osm_element(
     elem: dict,
     ref_lat: float,
@@ -532,7 +733,7 @@ def _parse_osm_element(
     if len(name) < 3:
         return None
 
-    if any(k in tags for k in ("highway", "railway", "waterway", "natural", "landuse", "public_transport")):
+    if any(k in tags for k in EXCLUDED_OSM_KEYS):
         return None
     amenity = (tags.get("amenity") or "").lower()
     shop = (tags.get("shop") or "").lower()
@@ -562,38 +763,9 @@ def _parse_osm_element(
     if not (6.0 <= el_lat <= 38.0 and 68.0 <= el_lng <= 98.0):
         return None
 
-    name_low = name.lower()
-    if "panchakarma" in name_low or "panchakarma" in speciality:
-        facility_type = "panchakarma_center"
-    elif amenity == "hospital" or healthcare == "hospital" or "hospital" in name_low or "college" in name_low:
-        facility_type = "hospital"
-    elif (
-        amenity == "doctors"
-        or healthcare == "doctor"
-        or name_low.startswith(("dr.", "dr ", "vaidya "))
-    ):
-        facility_type = "practitioner"
-    else:
-        facility_type = "clinic"
-
-    specializations = ["General Ayurveda"]
-    if facility_type == "panchakarma_center" or "panchakarma" in name_low:
-        specializations.append("Panchakarma")
-    if facility_type == "hospital":
-        specializations.append("Ayurvedic Hospital")
-    if any(k in name_low for k in ("skin", "derma", "kushtha")):
-        specializations.append("Skin Care")
-    if any(k in name_low for k in ("joint", "ortho", "spine", "arthritis", "pain")):
-        specializations.append("Joint Care")
-    if any(k in name_low for k in ("gastro", "digest", "stomach", "liver")):
-        specializations.append("Digestive Disorders")
-    if any(k in name_low for k in ("women", "gynae", "maternity", "streeroga")):
-        specializations.append("Women's Health")
-    if amenity == "pharmacy" or shop in ("herbalist", "chemist", "health_food", "medical_supply") or any(
-        k in name_low for k in ("aushadhalaya", "pharmacy", "medical", "store", "dispensary", "patanjali")
-    ):
-        specializations.append("Herbal Dispensary")
-
+    facility_type, specializations = _classify_facility_and_specs(
+        name=name, amenity=amenity, healthcare=healthcare, speciality=speciality, shop=shop
+    )
     address = _build_full_address(
         tags,
         fallback_city=city_hint or "India",
@@ -616,7 +788,7 @@ def _parse_osm_element(
         name=name[:150],
         facility_type=facility_type,
         qualifications=["OpenStreetMap Live Listing"],
-        specializations=list(dict.fromkeys(specializations)),
+        specializations=specializations,
         languages=["Hindi", "English"],
         address=VaidyaAddress(**address),
         location=GeoPoint(type="Point", coordinates=[round(el_lng, 6), round(el_lat, 6)]),
@@ -632,7 +804,7 @@ def _parse_osm_element(
         source="openstreetmap_live",
         attribution="© OpenStreetMap contributors (ODbL)",
         schema_version=1,
-        metadata={"osm_type": elem_type, "osm_id": elem_id},
+        metadata={"osm_type": elem_type, "osm_id": elem_id, "engine": "overpass"},
     )
 
 
@@ -644,6 +816,9 @@ async def _fetch_single_overpass(endpoint: str, ql: str, timeout_s: float) -> li
             if resp.status_code == 200:
                 data = resp.json()
                 elements = data.get("elements")
+                # CRITICAL: Overpass returns HTTP 200 with remark="runtime error: Query timed out"
+                if data.get("remark") and not elements:
+                    return None
                 if isinstance(elements, list):
                     return elements
     except (httpx.HTTPError, ValueError, OSError):
@@ -651,18 +826,12 @@ async def _fetch_single_overpass(endpoint: str, ql: str, timeout_s: float) -> li
     return None
 
 
-async def _run_overpass_ql(ql: str, timeout_s: float = 7.5) -> list[dict]:
-    """
-    Hedged Overpass request:
-    - Starts primary mirror immediately.
-    - If primary hasn't answered within 2.0s (or fails early), races backup mirror in parallel.
-    - Returns whichever mirror succeeds first and cancels the slower task cleanly.
-    """
+async def _run_overpass_ql(ql: str, timeout_s: float = 8.5) -> list[dict]:
     if timeout_s <= 0.5:
         return []
 
     primary_task = asyncio.create_task(_fetch_single_overpass(OVERPASS_ENDPOINTS[0], ql, timeout_s))
-    done, _ = await asyncio.wait({primary_task}, timeout=min(2.0, timeout_s))
+    done, _ = await asyncio.wait({primary_task}, timeout=min(2.2, timeout_s))
 
     if primary_task in done:
         res = primary_task.result()
@@ -705,50 +874,25 @@ async def _query_overpass_live(
     ref_lng: float,
     city_hint: str | None = None,
     state_hint: str | None = None,
-    allow_name_scan: bool = True,
-    deadline: float | None = None,
+    timeout_s: float = 8.5,
 ) -> list[VaidyaCard]:
     south, west, north, east = bbox
     bbox_str = f"{south},{west},{north},{east}"
 
-    def _rem(cap: float) -> float:
-        if deadline is None:
-            return cap
-        return max(0.0, min(cap, deadline - time.monotonic()))
-
-    pass1_budget = _rem(7.5)
-    if pass1_budget < 1.5:
-        return []
-
-    # Pass 1: Fast tag-indexed healthcare/Ayurveda query (completes in ~1-2s even in Mumbai/Delhi)
-    fast_ql = (
-        f"[out:json][timeout:6];"
+    # Fast nw (nodes + ways only; skips slow relation polygons)
+    ql = (
+        f"[out:json][timeout:10];"
         f"("
-        f'nwr["healthcare:speciality"~"ayurved|ayush|panchakarma",i]({bbox_str});'
-        f'nwr["amenity"~"clinic|hospital|doctors|pharmacy"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
-        f'nwr["healthcare"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
-        f'nwr["shop"~"herbalist|chemist|health_food|medical_supply"]["name"~"ayurved|patanjali|kottakkal|baidyanath|vaidya|aushadhalaya|jiva",i]({bbox_str});'
+        f'nw["healthcare:speciality"~"ayurved|ayush|panchakarma",i]({bbox_str});'
+        f'nw["amenity"~"clinic|hospital|doctors|pharmacy"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
+        f'nw["healthcare"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
+        f'node["shop"~"herbalist|chemist|health_food|medical_supply"]["name"~"ayurved|patanjali|kottakkal|baidyanath|vaidya|aushadhalaya|jiva",i]({bbox_str});'
         f");"
         f"out center 100;"
     )
-    elements = await _run_overpass_ql(fast_ql, timeout_s=pass1_budget)
-
-    # Pass 2: Lightweight nodes-only scan ONLY when Pass 1 has < 3 results and enough budget remains
-    pass2_budget = _rem(5.0)
-    if allow_name_scan and len(elements) < 3 and pass2_budget >= 3.0:
-        node_ql = (
-            f"[out:json][timeout:4];"
-            f"("
-            f'node["name"~"ayurved|panchakarma|patanjali|kottakkal|arya vaidya|aushadhalaya|chikitsalaya",i]({bbox_str});'
-            f");"
-            f"out 60;"
-        )
-        extra = await _run_overpass_ql(node_ql, timeout_s=pass2_budget)
-        if extra:
-            elements = elements + extra
+    elements = await _run_overpass_ql(ql, timeout_s=timeout_s)
 
     cards: list[VaidyaCard] = []
-    seen_keys: set[str] = set()
     for elem in elements:
         card = _parse_osm_element(
             elem,
@@ -757,7 +901,19 @@ async def _query_overpass_live(
             city_hint=city_hint,
             state_hint=state_hint,
         )
-        if not card:
+        if card:
+            cards.append(card)
+    return cards
+
+
+def _merge_and_dedupe_cards(primary_cards: list[VaidyaCard], secondary_cards: list[VaidyaCard]) -> list[VaidyaCard]:
+    """Merges Overpass (richer contact tags) + Photon (fast/cloud-proof) without duplicates."""
+    merged: list[VaidyaCard] = []
+    seen_ids: set[str] = set()
+    seen_keys: set[str] = set()
+
+    for card in (*primary_cards, *secondary_cards):
+        if card.external_id in seen_ids:
             continue
         dedupe_key = (
             f"{re.sub(r'[^a-z0-9]+', '', card.name.lower())[:28]}:"
@@ -765,11 +921,49 @@ async def _query_overpass_live(
         )
         if dedupe_key in seen_keys:
             continue
+        seen_ids.add(card.external_id)
         seen_keys.add(dedupe_key)
-        cards.append(card)
+        merged.append(card)
 
-    cards.sort(key=lambda c: c.distance_km if c.distance_km is not None else 9999.0)
-    return cards
+    merged.sort(key=lambda c: c.distance_km if c.distance_km is not None else 9999.0)
+    return merged
+
+
+async def _query_live_osm_combined(
+    bbox: tuple[float, float, float, float],
+    ref_lat: float,
+    ref_lng: float,
+    city_hint: str | None = None,
+    state_hint: str | None = None,
+    deadline: float | None = None,
+) -> list[VaidyaCard]:
+    """Runs Photon (fast OpenSearch) and Overpass in parallel and merges both live feeds."""
+    rem = 9.0 if deadline is None else max(0.0, deadline - time.monotonic())
+    if rem < 1.5:
+        return []
+
+    photon_timeout = min(5.0, rem)
+    overpass_timeout = min(8.0, rem)
+
+    overpass_cards, photon_cards = await asyncio.gather(
+        _query_overpass_live(
+            bbox=bbox,
+            ref_lat=ref_lat,
+            ref_lng=ref_lng,
+            city_hint=city_hint,
+            state_hint=state_hint,
+            timeout_s=overpass_timeout,
+        ),
+        _query_photon_live(
+            bbox=bbox,
+            ref_lat=ref_lat,
+            ref_lng=ref_lng,
+            city_hint=city_hint,
+            state_hint=state_hint,
+            timeout_s=photon_timeout,
+        ),
+    )
+    return _merge_and_dedupe_cards(overpass_cards, photon_cards)
 
 
 async def _fetch_verified_self_registered_in_bbox(
@@ -872,15 +1066,14 @@ async def search_vaidyas_live(
         final_center = cached_bundle.get("final_center") or final_center
         mode = cached_bundle.get("mode") or mode
     else:
-        # Stage 1: Exact city / GPS bounding box (~30 km across) — run Overpass and DB concurrently
+        # Stage 1: Exact city / GPS bounding box (~30 km across) — Photon + Overpass + DB in parallel
         live_osm_cards, self_reg_cards = await asyncio.gather(
-            _query_overpass_live(
+            _query_live_osm_combined(
                 bbox=bbox,
                 ref_lat=lat,
                 ref_lng=lng,
                 city_hint=resolved_city,
                 state_hint=resolved_state,
-                allow_name_scan=True,
                 deadline=deadline,
             ),
             _fetch_verified_self_registered_in_bbox(
@@ -892,17 +1085,16 @@ async def search_vaidyas_live(
         )
         all_cards = self_reg_cards + live_osm_cards
 
-        # Stage 2: If 0 found locally, auto-expand to ~65 km regional window (fast indexed query only)
-        if not all_cards and (deadline - time.monotonic()) >= 4.0:
+        # Stage 2: If 0 found locally, auto-expand to ~65 km regional window
+        if not all_cards and (deadline - time.monotonic()) >= 3.5:
             wide_bbox = _make_bbox(lat, lng, half_deg=0.30)
             wide_osm, wide_self = await asyncio.gather(
-                _query_overpass_live(
+                _query_live_osm_combined(
                     bbox=wide_bbox,
                     ref_lat=lat,
                     ref_lng=lng,
                     city_hint=resolved_city,
                     state_hint=resolved_state,
-                    allow_name_scan=False,
                     deadline=deadline,
                 ),
                 _fetch_verified_self_registered_in_bbox(
@@ -921,17 +1113,16 @@ async def search_vaidyas_live(
                 )
 
         # Stage 3: If STILL 0 found, automatically search the nearest major Indian city live
-        if not all_cards and (deadline - time.monotonic()) >= 3.5:
-            for hub in _nearest_major_hubs(lat, lng, exclude_city=resolved_city, top_n=1):
+        if not all_cards and (deadline - time.monotonic()) >= 3.0:
+            for hub in _nearest_major_hubs(lat, lng, exclude_city=resolved_city, top_n=2):
                 hub_bbox = _make_bbox(hub["lat"], hub["lng"], half_deg=0.14)
                 hub_osm, hub_self = await asyncio.gather(
-                    _query_overpass_live(
+                    _query_live_osm_combined(
                         bbox=hub_bbox,
                         ref_lat=lat,
                         ref_lng=lng,
                         city_hint=hub["city"],
                         state_hint=hub["state"],
-                        allow_name_scan=False,
                         deadline=deadline,
                     ),
                     _fetch_verified_self_registered_in_bbox(
@@ -954,7 +1145,6 @@ async def search_vaidyas_live(
                     )
                     break
 
-        # Only cache non-empty results so transient upstream hiccups are never stuck in cache
         if all_cards:
             _cache_set(
                 _LIVE_CACHE,
@@ -970,7 +1160,6 @@ async def search_vaidyas_live(
                 LIVE_CACHE_TTL_SECONDS,
             )
 
-    # Apply specialization filter cleanly
     if specialization and specialization.strip():
         spec_low = specialization.strip().lower()
         filtered = [
