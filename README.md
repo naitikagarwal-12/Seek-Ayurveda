@@ -21,7 +21,7 @@ SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulation
 | **Auth & Prakriti Profile** | `/auth`, `/profile`, `/dosha-quiz` | Split-screen sign-in/sign-up with JWT + Argon2 auth, regex password validation checklist, silent token refresh, Google OAuth (`@react-oauth/google` → `/api/v1/auth/google`), 10-question Prakriti assessment quiz, and editable Health Profile. |
 | **Product Safety Scanner** | `/scanner` | Multi-photo label upload (1–3 photos) with Vision OCR, blur warnings, RapidFuzz + Open Beauty Facts + PubChem fallback matching, deterministic 0–100 Safety Score gauge, Dosha insights, non-Ayurvedic analysis blocker, and paginated scan history. |
 | **Ayush Pantry** | `/pantry` | Fridge photo detection, live Open-Meteo weather & Ritucharya season guidance, Viruddha Ahara incompatibility alerts, priority-ranked matched recipes (`priority_score`, `dosha_match_score`, `health_score`, missing ingredients), and bookmark toggling. |
-| **Vaidya-Locator** | `/vaidyas` | MongoDB `$geoNear` + Nominatim search by GPS, city, or pincode with India bounds validation, progressive radius expansion (`15 → 50 → 200 km`), specialization filters, teleconsultation fallback, real-time Google Maps view (interactive multi-pin SDK with optional key, zero-key live embed fallback), turn-by-turn **Directions**, and clinic self-registration. |
+| **Vaidya-Locator** | `/vaidyas` | MongoDB `$geoNear` + Nominatim + live Overpass OSM search by GPS, city, or pincode with India bounds validation, progressive radius expansion (`15 → 50 → 200 km`), specialization filters, teleconsultation fallback, **hybrid live map** (Google Maps JS SDK with optional key, or free **Leaflet + OpenStreetMap** multi-pin map with live GPS marker when unset), turn-by-turn **Google Maps Directions**, and clinic self-registration. |
 | **Information Hub** | `/info-hub` | 3-tab MongoDB-backed hub covering **Daily Authentic News** (`daily_news`), **Research Papers** (`research_paper` via Europe PMC / OpenAlex), and **PIB / Govt. of India Advisories** (`govt_news`) with evidence badges (`verified_news`, `human_clinical_trial`, `systematic_review`, `animal_or_lab_study`, `official_policy`). |
 | **AyurSaathi Assistant** | `/ayursaathi` & FAB | Botpress Webchat integration bridge with dynamic `/api/v1/ayursaathi/context` injection (Dosha, allergies, recent scans) and persistent Q&A bookmarks. |
 | **Contact & Support Mail** | `/contact` | Glassmorphic support form with optional attachment preview and unified, responsive, dark-mode-ready Nodemailer serverless functions (`frontend/api/contact.js` and `frontend/api/reply.js`) using an integrated overlaid botanical banner (zero banner attachments). |
@@ -35,7 +35,7 @@ SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulation
 ### Frontend (`frontend/`)
 - **Framework:** React 19 + Vite 8 + React Router
 - **Styling:** Tailwind CSS 3 + CSS custom properties (Botanical Mist Light Mode & Deep Forest Dark Mode), self-hosted **Borel** cursive wordmark font (`public/fonts/Borel-Regular.ttf`)
-- **Data, Auth & Charts:** Unified Axios client (`src/api/client.js`) with `{ success, data, error, meta }` envelope unwrapping, JWT attachment, silent `401` refresh, `@react-oauth/google`, and `recharts`
+- **Data, Maps & Charts:** Unified Axios client (`src/api/client.js`) with `{ success, data, error, meta }` envelope unwrapping, JWT attachment, silent `401` refresh, `@react-oauth/google`, **Leaflet + OpenStreetMap** (with optional Google Maps JS SDK), and `recharts`
 - **Motion & 3D:** GSAP + `ScrollTrigger` choreography and lightweight Three.js ambient canvases (`HeroAuraCanvas`, `StarFieldCanvas`, `PurityLensCanvas`) respecting `prefers-reduced-motion`
 - **Serverless Email (`frontend/api/`):** Shared helper (`_mail.js`), `contact.js` (`POST /api/contact`), `reply.js` (`POST /api/reply`), and 3 unified responsive HTML templates (`userConfirmation.html`, `supportNotification.html`, `adminReply.html`)
 
@@ -69,8 +69,7 @@ Seek_Ayurveda/
 │   ├── render.yaml
 │   └── requirements.txt
 ├── docs/
-│   ├── API_CONTRACT.md            # Full v1 API & response envelope specification
-│   └── README.md                  # Backend quick reference
+│   └── API_CONTRACT.md            # Full v1 API & response envelope specification
 ├── frontend/
 │   ├── api/                       # Vercel serverless Nodemailer handlers & responsive templates
 │   │   ├── _mail.js
@@ -87,7 +86,7 @@ Seek_Ayurveda/
 │   │   └── utils/                 # Formatters, validation regex, safety tones, pagination
 │   ├── .env.example
 │   ├── Dockerfile
-│   ├── vercel.json                # SPA rewrites excluding /api/*
+│   ├── vercel.json                # SPA rewrites excluding /api/* & COOP header for Google OAuth
 │   └── vite.config.js
 ├── docker-compose.yml             # Local backend + frontend + optional Redis stack
 └── .gitignore
@@ -175,7 +174,7 @@ npm run preview
 | `VITE_CONTACT_API_URL` | Optional | Contact endpoint (defaults to `/api/contact` on Vercel). |
 | `VITE_BOTPRESS_SCRIPT_URL` | Optional | Botpress Webchat loader script URL. |
 | `VITE_BOTPRESS_CONFIG_URL` | Optional | Botpress Webchat config JSON URL. |
-| `VITE_GOOGLE_MAPS_API_KEY` | Optional | Google Maps JS API key for multi-pin styled map; leave blank for zero-key live Google Maps embed + GPS tracking. |
+| `VITE_GOOGLE_MAPS_API_KEY` | Optional | Google Maps JS API key for Google-styled multi-pin map; leave blank to use the free **Leaflet + OpenStreetMap** multi-pin live map. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SUPPORT_RECEIVER_EMAIL`, `APP_PUBLIC_URL` | For email | Server-side Nodemailer SMTP settings (**do not** prefix with `VITE_`). Use a 16-char Gmail App Password with port `587`. |
 | `ADMIN_REPLY_SECRET` | Optional | Shared secret header (`x-admin-reply-secret`) protecting `POST /api/reply`. |
 
