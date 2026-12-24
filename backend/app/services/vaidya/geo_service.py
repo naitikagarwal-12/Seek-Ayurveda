@@ -13,7 +13,7 @@ INDIA_POST_PINCODE_URL = "https://api.postalpincode.in/pincode/{pincode}"
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 
-# Fast global public Overpass endpoints (raced with hedged fallback)
+# Fast global public Overpass endpoints (raced with hedged fallback; avoids stalled mirrors)
 OVERPASS_ENDPOINTS = (
     "https://overpass.private.coffee/api/interpreter",
     "https://overpass-api.de/api/interpreter",
@@ -30,6 +30,7 @@ _GEO_CACHE: dict[str, tuple[float, dict | None]] = {}
 LIVE_CACHE_TTL_SECONDS = 1200  # 20 minutes
 GEO_CACHE_TTL_SECONDS = 3600   # 60 minutes
 MAX_CACHE_ENTRIES = 150
+REQUEST_TIME_BUDGET_SECONDS = 18.0
 
 # Built-in instant directory of major Indian cities (key -> (canonical_name, state, lat, lng, is_major_hub))
 INDIAN_CITIES: dict[str, tuple[str, str, float, float, bool]] = {
@@ -206,7 +207,7 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
 
 
-def _make_bbox(center_lat: float, center_lng: float, half_deg: float = 0.12) -> tuple[float, float, float, float]:
+def _make_bbox(center_lat: float, center_lng: float, half_deg: float = 0.14) -> tuple[float, float, float, float]:
     south = max(6.0, round(center_lat - half_deg, 5))
     north = min(38.0, round(center_lat + half_deg, 5))
     west = max(68.0, round(center_lng - half_deg, 5))
@@ -214,7 +215,7 @@ def _make_bbox(center_lat: float, center_lng: float, half_deg: float = 0.12) -> 
     return south, west, north, east
 
 
-def _nearest_major_hubs(lat: float, lng: float, exclude_city: str | None = None, top_n: int = 3) -> list[dict]:
+def _nearest_major_hubs(lat: float, lng: float, exclude_city: str | None = None, top_n: int = 2) -> list[dict]:
     excl = (exclude_city or "").strip().lower()
     seen_names: set[str] = set()
     candidates = []
@@ -249,7 +250,7 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
         "countryCode": "IN",
     }
     try:
-        async with httpx.AsyncClient(timeout=5.0, headers={"User-Agent": USER_AGENT}) as client:
+        async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": USER_AGENT}) as client:
             resp = await client.get(OPEN_METEO_GEOCODE_URL, params=params)
             if resp.status_code != 200:
                 return None
@@ -261,7 +262,7 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
                     return {
                         "lat": lat,
                         "lng": lng,
-                        "bbox": _make_bbox(lat, lng, half_deg=0.12),
+                        "bbox": _make_bbox(lat, lng, half_deg=0.14),
                         "city": r.get("name") or query_text,
                         "state": r.get("admin1") or "India",
                     }
@@ -273,7 +274,7 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
 async def _resolve_india_pincode(pincode: str) -> dict | None:
     """Resolves a 6-digit Indian pincode via India Post API + Open-Meteo coordinates."""
     try:
-        async with httpx.AsyncClient(timeout=5.0, headers={"User-Agent": USER_AGENT}) as client:
+        async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": USER_AGENT}) as client:
             resp = await client.get(INDIA_POST_PINCODE_URL.format(pincode=pincode))
             if resp.status_code == 200:
                 payload = resp.json()
@@ -290,7 +291,7 @@ async def _resolve_india_pincode(pincode: str) -> dict | None:
                                 return {
                                     "lat": lat,
                                     "lng": lng,
-                                    "bbox": _make_bbox(lat, lng, half_deg=0.12),
+                                    "bbox": _make_bbox(lat, lng, half_deg=0.14),
                                     "city": cname,
                                     "state": cstate,
                                 }
@@ -313,7 +314,7 @@ async def _geocode_via_nominatim(query_text: str) -> dict | None:
     }
     headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
     try:
-        async with httpx.AsyncClient(timeout=4.0, headers=headers) as client:
+        async with httpx.AsyncClient(timeout=3.0, headers=headers) as client:
             resp = await client.get(NOMINATIM_SEARCH_URL, params=params)
             if resp.status_code != 200:
                 return None
@@ -338,7 +339,7 @@ async def _geocode_via_nominatim(query_text: str) -> dict | None:
             return {
                 "lat": lat,
                 "lng": lng,
-                "bbox": _make_bbox(lat, lng, half_deg=0.12),
+                "bbox": _make_bbox(lat, lng, half_deg=0.14),
                 "city": city,
                 "state": state,
             }
@@ -368,7 +369,7 @@ async def resolve_india_city_or_pincode(
         info = {
             "lat": lat,
             "lng": lng,
-            "bbox": _make_bbox(lat, lng, half_deg=0.12),
+            "bbox": _make_bbox(lat, lng, half_deg=0.14),
             "city": cname,
             "state": cstate,
         }
@@ -422,7 +423,7 @@ async def reverse_geocode_india(lat: float, lng: float) -> dict:
     except (httpx.HTTPError, ValueError):
         pass
 
-    # Fallback if Nominatim blocks or stalls on cloud IP
+    # Instant fallback if Nominatim blocks or stalls on cloud IP
     if not city_name:
         nearest_city, nearest_state, dist_km = _nearest_known_city(lat, lng)
         city_name = nearest_city if dist_km <= 35 else f"Near {nearest_city}"
@@ -431,7 +432,7 @@ async def reverse_geocode_india(lat: float, lng: float) -> dict:
     info = {
         "lat": lat,
         "lng": lng,
-        "bbox": _make_bbox(lat, lng, half_deg=0.12),
+        "bbox": _make_bbox(lat, lng, half_deg=0.14),
         "city": city_name,
         "state": state_name or "India",
     }
@@ -650,21 +651,25 @@ async def _fetch_single_overpass(endpoint: str, ql: str, timeout_s: float) -> li
     return None
 
 
-async def _run_overpass_ql(ql: str, timeout_s: float = 9.0) -> list[dict]:
+async def _run_overpass_ql(ql: str, timeout_s: float = 7.5) -> list[dict]:
     """
     Hedged Overpass request:
     - Starts primary mirror immediately.
-    - If primary hasn't succeeded within 2.5s (or fails early), starts backup mirror in parallel.
-    - Returns the first successful response and cancels the slower task immediately.
+    - If primary hasn't answered within 2.0s (or fails early), races backup mirror in parallel.
+    - Returns whichever mirror succeeds first and cancels the slower task cleanly.
     """
+    if timeout_s <= 0.5:
+        return []
+
     primary_task = asyncio.create_task(_fetch_single_overpass(OVERPASS_ENDPOINTS[0], ql, timeout_s))
-    done, _ = await asyncio.wait({primary_task}, timeout=2.5)
+    done, _ = await asyncio.wait({primary_task}, timeout=min(2.0, timeout_s))
 
     if primary_task in done:
         res = primary_task.result()
         if res is not None:
             return res
-        backup_res = await _fetch_single_overpass(OVERPASS_ENDPOINTS[1], ql, timeout_s)
+        rem = max(0.5, timeout_s - 0.5)
+        backup_res = await _fetch_single_overpass(OVERPASS_ENDPOINTS[1], ql, rem)
         return backup_res or []
 
     backup_task = asyncio.create_task(_fetch_single_overpass(OVERPASS_ENDPOINTS[1], ql, timeout_s))
@@ -700,24 +705,47 @@ async def _query_overpass_live(
     ref_lng: float,
     city_hint: str | None = None,
     state_hint: str | None = None,
+    allow_name_scan: bool = True,
+    deadline: float | None = None,
 ) -> list[VaidyaCard]:
     south, west, north, east = bbox
     bbox_str = f"{south},{west},{north},{east}"
 
-    # Single compact query (no 2nd round-trip, fast on ~26km city boxes)
-    ql = (
-        f"[out:json][timeout:8];"
+    def _rem(cap: float) -> float:
+        if deadline is None:
+            return cap
+        return max(0.0, min(cap, deadline - time.monotonic()))
+
+    pass1_budget = _rem(7.5)
+    if pass1_budget < 1.5:
+        return []
+
+    # Pass 1: Fast tag-indexed healthcare/Ayurveda query (completes in ~1-2s even in Mumbai/Delhi)
+    fast_ql = (
+        f"[out:json][timeout:6];"
         f"("
         f'nwr["healthcare:speciality"~"ayurved|ayush|panchakarma",i]({bbox_str});'
         f'nwr["amenity"~"clinic|hospital|doctors|pharmacy"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
         f'nwr["healthcare"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
-        f'node["shop"~"herbalist|chemist|health_food|medical_supply"]["name"~"ayurved|patanjali|kottakkal|baidyanath|vaidya|aushadhalaya|jiva",i]({bbox_str});'
-        f'node["name"~"ayurved|panchakarma|patanjali chikitsalaya|arya vaidya|kottakkal|aushadhalaya",i]({bbox_str});'
+        f'nwr["shop"~"herbalist|chemist|health_food|medical_supply"]["name"~"ayurved|patanjali|kottakkal|baidyanath|vaidya|aushadhalaya|jiva",i]({bbox_str});'
         f");"
-        f"out center 80;"
+        f"out center 100;"
     )
+    elements = await _run_overpass_ql(fast_ql, timeout_s=pass1_budget)
 
-    elements = await _run_overpass_ql(ql, timeout_s=9.0)
+    # Pass 2: Lightweight nodes-only scan ONLY when Pass 1 has < 3 results and enough budget remains
+    pass2_budget = _rem(5.0)
+    if allow_name_scan and len(elements) < 3 and pass2_budget >= 3.0:
+        node_ql = (
+            f"[out:json][timeout:4];"
+            f"("
+            f'node["name"~"ayurved|panchakarma|patanjali|kottakkal|arya vaidya|aushadhalaya|chikitsalaya",i]({bbox_str});'
+            f");"
+            f"out 60;"
+        )
+        extra = await _run_overpass_ql(node_ql, timeout_s=pass2_budget)
+        if extra:
+            elements = elements + extra
 
     cards: list[VaidyaCard] = []
     seen_keys: set[str] = set()
@@ -776,7 +804,7 @@ async def search_vaidyas_live(
     page: int = 1,
     limit: int = 50,
 ) -> VaidyaSearchResponse:
-    started_at = time.monotonic()
+    deadline = time.monotonic() + REQUEST_TIME_BUDGET_SECONDS
     skip = (page - 1) * limit
 
     # Mode 1: Explicit Teleconsultation filter
@@ -844,7 +872,7 @@ async def search_vaidyas_live(
         final_center = cached_bundle.get("final_center") or final_center
         mode = cached_bundle.get("mode") or mode
     else:
-        # Stage 1: Exact city / GPS box (~26 km across) — run Overpass and DB concurrently
+        # Stage 1: Exact city / GPS bounding box (~30 km across) — run Overpass and DB concurrently
         live_osm_cards, self_reg_cards = await asyncio.gather(
             _query_overpass_live(
                 bbox=bbox,
@@ -852,6 +880,8 @@ async def search_vaidyas_live(
                 ref_lng=lng,
                 city_hint=resolved_city,
                 state_hint=resolved_state,
+                allow_name_scan=True,
+                deadline=deadline,
             ),
             _fetch_verified_self_registered_in_bbox(
                 db=db,
@@ -862,12 +892,38 @@ async def search_vaidyas_live(
         )
         all_cards = self_reg_cards + live_osm_cards
 
-        # Stage 2: If 0 found locally and time budget remains, jump straight to nearest major Indian city
-        if not all_cards and (time.monotonic() - started_at) < 11.0:
-            hubs = _nearest_major_hubs(lat, lng, exclude_city=resolved_city, top_n=1)
-            if hubs:
-                hub = hubs[0]
-                hub_bbox = _make_bbox(hub["lat"], hub["lng"], half_deg=0.12)
+        # Stage 2: If 0 found locally, auto-expand to ~65 km regional window (fast indexed query only)
+        if not all_cards and (deadline - time.monotonic()) >= 4.0:
+            wide_bbox = _make_bbox(lat, lng, half_deg=0.30)
+            wide_osm, wide_self = await asyncio.gather(
+                _query_overpass_live(
+                    bbox=wide_bbox,
+                    ref_lat=lat,
+                    ref_lng=lng,
+                    city_hint=resolved_city,
+                    state_hint=resolved_state,
+                    allow_name_scan=False,
+                    deadline=deadline,
+                ),
+                _fetch_verified_self_registered_in_bbox(
+                    db=db,
+                    bbox=wide_bbox,
+                    ref_lat=lat,
+                    ref_lng=lng,
+                ),
+            )
+            all_cards = wide_self + wide_osm
+            if all_cards:
+                mode = "nearby_city"
+                fallback_notice = (
+                    f"No Ayurvedic centers were mapped right inside {resolved_city or 'your immediate area'}. "
+                    f"Showing {len(all_cards)} live centers from nearby surrounding areas."
+                )
+
+        # Stage 3: If STILL 0 found, automatically search the nearest major Indian city live
+        if not all_cards and (deadline - time.monotonic()) >= 3.5:
+            for hub in _nearest_major_hubs(lat, lng, exclude_city=resolved_city, top_n=1):
+                hub_bbox = _make_bbox(hub["lat"], hub["lng"], half_deg=0.14)
                 hub_osm, hub_self = await asyncio.gather(
                     _query_overpass_live(
                         bbox=hub_bbox,
@@ -875,6 +931,8 @@ async def search_vaidyas_live(
                         ref_lng=lng,
                         city_hint=hub["city"],
                         state_hint=hub["state"],
+                        allow_name_scan=False,
+                        deadline=deadline,
                     ),
                     _fetch_verified_self_registered_in_bbox(
                         db=db,
@@ -894,6 +952,7 @@ async def search_vaidyas_live(
                         f"No Ayurvedic centers are currently mapped in {resolved_city or 'your exact location'}. "
                         f"Showing live centers from the nearest major city: {hub['city']} (~{round(hub['dist_km'])} km away)."
                     )
+                    break
 
         # Only cache non-empty results so transient upstream hiccups are never stuck in cache
         if all_cards:
