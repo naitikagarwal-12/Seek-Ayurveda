@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import math
 import re
 import time
@@ -8,26 +7,140 @@ from app.core.config import settings
 from app.models.common import GeoPoint
 from app.models.vaidya import VaidyaAddress, VaidyaCard, VaidyaContact, VaidyaSearchResponse
 
+OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+INDIA_POST_PINCODE_URL = "https://api.postalpincode.in/pincode/{pincode}"
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
 
+# Global public Overpass mirrors (Private.coffee & VK Maps have high capacity and no cloud-IP blocks)
 OVERPASS_ENDPOINTS = (
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
 )
 
-# Lightweight in-memory TTL cache (no Redis required)
+USER_AGENT = (
+    getattr(settings, "NOMINATIM_USER_AGENT", None)
+    or "SeekAyurveda/1.0 (+https://seek-ayurveda.vercel.app)"
+)
+
+# In-memory TTL cache (no Redis required)
 _LIVE_CACHE: dict[str, tuple[float, dict]] = {}
 _GEO_CACHE: dict[str, tuple[float, dict | None]] = {}
 LIVE_CACHE_TTL_SECONDS = 1200  # 20 minutes
 GEO_CACHE_TTL_SECONDS = 3600   # 60 minutes
-MAX_CACHE_ENTRIES = 120
+MAX_CACHE_ENTRIES = 150
+
+# Built-in instant directory of major Indian cities (key -> (canonical_name, state, lat, lng, is_major_hub))
+INDIAN_CITIES: dict[str, tuple[str, str, float, float, bool]] = {
+    "jaipur": ("Jaipur", "Rajasthan", 26.9124, 75.7873, True),
+    "kota": ("Kota", "Rajasthan", 25.2138, 75.8648, True),
+    "udaipur": ("Udaipur", "Rajasthan", 24.5854, 73.7125, True),
+    "jodhpur": ("Jodhpur", "Rajasthan", 26.2389, 73.0243, True),
+    "ajmer": ("Ajmer", "Rajasthan", 26.4499, 74.6399, False),
+    "bikaner": ("Bikaner", "Rajasthan", 28.0229, 73.3119, False),
+    "alwar": ("Alwar", "Rajasthan", 27.5530, 76.6346, False),
+    "sikar": ("Sikar", "Rajasthan", 27.6094, 75.1398, False),
+    "churu": ("Churu", "Rajasthan", 28.2920, 74.9672, False),
+    "jhunjhunu": ("Jhunjhunu", "Rajasthan", 28.1289, 75.3995, False),
+    "bhilwara": ("Bhilwara", "Rajasthan", 25.3407, 74.6313, False),
+    "bharatpur": ("Bharatpur", "Rajasthan", 27.2152, 77.5030, False),
+    "delhi": ("New Delhi", "Delhi", 28.6139, 77.2090, True),
+    "new delhi": ("New Delhi", "Delhi", 28.6139, 77.2090, True),
+    "noida": ("Noida", "Uttar Pradesh", 28.5355, 77.3910, True),
+    "gurugram": ("Gurugram", "Haryana", 28.4595, 77.0266, True),
+    "gurgaon": ("Gurugram", "Haryana", 28.4595, 77.0266, False),
+    "faridabad": ("Faridabad", "Haryana", 28.4089, 77.3178, False),
+    "ghaziabad": ("Ghaziabad", "Uttar Pradesh", 28.6692, 77.4538, False),
+    "mumbai": ("Mumbai", "Maharashtra", 19.0760, 72.8777, True),
+    "bombay": ("Mumbai", "Maharashtra", 19.0760, 72.8777, False),
+    "navi mumbai": ("Navi Mumbai", "Maharashtra", 19.0330, 73.0297, False),
+    "thane": ("Thane", "Maharashtra", 19.2183, 72.9781, False),
+    "pune": ("Pune", "Maharashtra", 18.5204, 73.8567, True),
+    "nagpur": ("Nagpur", "Maharashtra", 21.1458, 79.0882, True),
+    "nashik": ("Nashik", "Maharashtra", 19.9975, 73.7898, True),
+    "aurangabad": ("Chhatrapati Sambhajinagar", "Maharashtra", 19.8762, 75.3433, False),
+    "kolhapur": ("Kolhapur", "Maharashtra", 16.7050, 74.2433, False),
+    "bengaluru": ("Bengaluru", "Karnataka", 12.9716, 77.5946, True),
+    "bangalore": ("Bengaluru", "Karnataka", 12.9716, 77.5946, False),
+    "mysuru": ("Mysuru", "Karnataka", 12.2958, 76.6394, True),
+    "mysore": ("Mysuru", "Karnataka", 12.2958, 76.6394, False),
+    "mangaluru": ("Mangaluru", "Karnataka", 12.9141, 74.8560, True),
+    "mangalore": ("Mangaluru", "Karnataka", 12.9141, 74.8560, False),
+    "hubli": ("Hubballi", "Karnataka", 15.3647, 75.1240, False),
+    "chennai": ("Chennai", "Tamil Nadu", 13.0827, 80.2707, True),
+    "madras": ("Chennai", "Tamil Nadu", 13.0827, 80.2707, False),
+    "coimbatore": ("Coimbatore", "Tamil Nadu", 11.0168, 76.9558, True),
+    "madurai": ("Madurai", "Tamil Nadu", 9.9252, 78.1198, True),
+    "trichy": ("Tiruchirappalli", "Tamil Nadu", 10.7905, 78.7047, False),
+    "salem": ("Salem", "Tamil Nadu", 11.6643, 78.1460, False),
+    "hyderabad": ("Hyderabad", "Telangana", 17.3850, 78.4867, True),
+    "warangal": ("Warangal", "Telangana", 17.9689, 79.5941, False),
+    "visakhapatnam": ("Visakhapatnam", "Andhra Pradesh", 17.6868, 83.2185, True),
+    "vizag": ("Visakhapatnam", "Andhra Pradesh", 17.6868, 83.2185, False),
+    "vijayawada": ("Vijayawada", "Andhra Pradesh", 16.5062, 80.6480, True),
+    "tirupati": ("Tirupati", "Andhra Pradesh", 13.6288, 79.4192, False),
+    "kolkata": ("Kolkata", "West Bengal", 22.5726, 88.3639, True),
+    "calcutta": ("Kolkata", "West Bengal", 22.5726, 88.3639, False),
+    "siliguri": ("Siliguri", "West Bengal", 26.7271, 88.3953, False),
+    "ahmedabad": ("Ahmedabad", "Gujarat", 23.0225, 72.5714, True),
+    "gandhinagar": ("Gandhinagar", "Gujarat", 23.2156, 72.6369, False),
+    "surat": ("Surat", "Gujarat", 21.1702, 72.8311, True),
+    "vadodara": ("Vadodara", "Gujarat", 22.3072, 73.1812, True),
+    "rajkot": ("Rajkot", "Gujarat", 22.3039, 70.8022, True),
+    "jamnagar": ("Jamnagar", "Gujarat", 22.4707, 70.0577, True),
+    "agra": ("Agra", "Uttar Pradesh", 27.1767, 78.0081, True),
+    "lucknow": ("Lucknow", "Uttar Pradesh", 26.8467, 80.9462, True),
+    "kanpur": ("Kanpur", "Uttar Pradesh", 26.4499, 80.3319, True),
+    "varanasi": ("Varanasi", "Uttar Pradesh", 25.3176, 82.9739, True),
+    "prayagraj": ("Prayagraj", "Uttar Pradesh", 25.4358, 81.8463, True),
+    "allahabad": ("Prayagraj", "Uttar Pradesh", 25.4358, 81.8463, False),
+    "meerut": ("Meerut", "Uttar Pradesh", 28.9845, 77.7064, False),
+    "mathura": ("Mathura", "Uttar Pradesh", 27.4924, 77.6737, False),
+    "ayodhya": ("Ayodhya", "Uttar Pradesh", 26.7922, 82.1998, False),
+    "gorakhpur": ("Gorakhpur", "Uttar Pradesh", 26.7606, 83.3732, False),
+    "indore": ("Indore", "Madhya Pradesh", 22.7196, 75.8577, True),
+    "bhopal": ("Bhopal", "Madhya Pradesh", 23.2599, 77.4126, True),
+    "ujjain": ("Ujjain", "Madhya Pradesh", 23.1765, 75.7885, False),
+    "gwalior": ("Gwalior", "Madhya Pradesh", 26.2183, 78.1828, True),
+    "jabalpur": ("Jabalpur", "Madhya Pradesh", 23.1815, 79.9864, True),
+    "kochi": ("Kochi", "Kerala", 9.9312, 76.2673, True),
+    "cochin": ("Kochi", "Kerala", 9.9312, 76.2673, False),
+    "thiruvananthapuram": ("Thiruvananthapuram", "Kerala", 8.5241, 76.9366, True),
+    "trivandrum": ("Thiruvananthapuram", "Kerala", 8.5241, 76.9366, False),
+    "kozhikode": ("Kozhikode", "Kerala", 11.2588, 75.7804, True),
+    "thrissur": ("Thrissur", "Kerala", 10.5276, 76.2144, True),
+    "kottakkal": ("Kottakkal", "Kerala", 11.0005, 76.0044, True),
+    "chandigarh": ("Chandigarh", "Chandigarh", 30.7333, 76.7794, True),
+    "amritsar": ("Amritsar", "Punjab", 31.6340, 74.8723, True),
+    "ludhiana": ("Ludhiana", "Punjab", 30.9010, 75.8573, True),
+    "jalandhar": ("Jalandhar", "Punjab", 31.3260, 75.5762, False),
+    "patiala": ("Patiala", "Punjab", 30.3398, 76.3869, False),
+    "dehradun": ("Dehradun", "Uttarakhand", 30.3165, 78.0322, True),
+    "haridwar": ("Haridwar", "Uttarakhand", 29.9457, 78.1642, True),
+    "rishikesh": ("Rishikesh", "Uttarakhand", 30.0869, 78.2676, True),
+    "roorkee": ("Roorkee", "Uttarakhand", 29.8543, 77.8880, False),
+    "shimla": ("Shimla", "Himachal Pradesh", 31.1048, 77.1734, True),
+    "patna": ("Patna", "Bihar", 25.5941, 85.1376, True),
+    "ranchi": ("Ranchi", "Jharkhand", 23.3441, 85.3096, True),
+    "jamshedpur": ("Jamshedpur", "Jharkhand", 22.8046, 86.2029, False),
+    "bhubaneswar": ("Bhubaneswar", "Odisha", 20.2961, 85.8245, True),
+    "raipur": ("Raipur", "Chhattisgarh", 21.2514, 81.6296, True),
+    "guwahati": ("Guwahati", "Assam", 26.1445, 91.7362, True),
+    "panaji": ("Panaji", "Goa", 15.4909, 73.8278, True),
+    "goa": ("Panaji", "Goa", 15.4909, 73.8278, False),
+    "jammu": ("Jammu", "Jammu and Kashmir", 32.7266, 74.8570, True),
+    "srinagar": ("Srinagar", "Jammu and Kashmir", 34.0837, 74.7973, True),
+    "puducherry": ("Puducherry", "Puducherry", 11.9416, 79.8083, True),
+    "pondicherry": ("Puducherry", "Puducherry", 11.9416, 79.8083, False),
+}
 
 AYURVEDA_NAME_RE = re.compile(
     r"\b("
-    r"ayurved\w*|vaidya\w*|panchakarma|patanjali\s+(chikitsalaya|arogya|mega|clinic|center|centre)|"
-    r"kottakkal|arya\s+vaidya|ayush|chikitsalaya|aushadhalaya|rasashala|bams|"
-    r"jiva\s+ayurved\w*|sri\s+sri\s+tattva|baidyanath\s+chikitsalaya|kerala\s+ayurved\w*"
+    r"ayurved\w*|vaidya\w*|panchakarma|patanjali|kottakkal|"
+    r"arya\s+vaidya|ayush|chikitsalaya|aushadhalaya|rasashala|bams|"
+    r"jiva\s+ayurved\w*|sri\s+sri\s+tattva|baidyanath|kerala\s+ayurved\w*|dabur\s+clinic|"
+    r"himalaya\s+wellness|zandu|hamdard"
     r")\b",
     re.IGNORECASE,
 )
@@ -43,7 +156,6 @@ EXCLUDED_OSM_VALUES = {
     "guest_house",
     "hostel",
     "supermarket",
-    "convenience",
     "department_store",
     "mall",
     "bus_stop",
@@ -94,62 +206,104 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
 
 
-def _clamp_bbox(
-    center_lat: float,
-    center_lng: float,
-    raw_bbox: list[float] | None = None,
-    min_half_deg: float = 0.08,
-    max_half_deg: float = 0.22,
-) -> tuple[float, float, float, float]:
-    """
-    Returns (south, west, north, east) clamped to a city-appropriate window
-    (~18 km to ~48 km across) so Overpass covers the entire city without timing out.
-    """
-    if raw_bbox and len(raw_bbox) == 4:
-        south, north, west, east = raw_bbox
-        lat_half = max(min_half_deg, min(max_half_deg, (north - south) / 2.0 + 0.02))
-        lng_half = max(min_half_deg, min(max_half_deg, (east - west) / 2.0 + 0.02))
-    else:
-        lat_half = 0.14
-        lng_half = 0.14
-
-    south = max(6.0, round(center_lat - lat_half, 5))
-    north = min(38.0, round(center_lat + lat_half, 5))
-    west = max(68.0, round(center_lng - lng_half, 5))
-    east = min(98.0, round(center_lng + lng_half, 5))
+def _make_bbox(center_lat: float, center_lng: float, half_deg: float = 0.16) -> tuple[float, float, float, float]:
+    south = max(6.0, round(center_lat - half_deg, 5))
+    north = min(38.0, round(center_lat + half_deg, 5))
+    west = max(68.0, round(center_lng - half_deg, 5))
+    east = min(98.0, round(center_lng + half_deg, 5))
     return south, west, north, east
 
 
-def _extract_city_state(address: dict, fallback_city: str | None = None) -> tuple[str | None, str | None]:
-    city = (
-        address.get("city")
-        or address.get("town")
-        or address.get("municipality")
-        or address.get("state_district")
-        or address.get("county")
-        or address.get("suburb")
-        or address.get("village")
-        or fallback_city
-    )
-    state = address.get("state")
-    if city:
-        city = re.sub(r"\s+District$", "", city.strip(), flags=re.IGNORECASE)
-    return (city.strip() if city else None), (state.strip() if state else None)
+def _nearest_major_hubs(lat: float, lng: float, exclude_city: str | None = None, top_n: int = 3) -> list[dict]:
+    excl = (exclude_city or "").strip().lower()
+    seen_names: set[str] = set()
+    candidates = []
+    for canonical, state, h_lat, h_lng, is_hub in INDIAN_CITIES.values():
+        if not is_hub or canonical in seen_names:
+            continue
+        seen_names.add(canonical)
+        if canonical.lower() == excl:
+            continue
+        dist = _haversine_km(lat, lng, h_lat, h_lng)
+        candidates.append({"city": canonical, "state": state, "lat": h_lat, "lng": h_lng, "dist_km": dist})
+    candidates.sort(key=lambda x: x["dist_km"])
+    return candidates[:top_n]
 
 
-async def resolve_india_city_or_pincode(
-    city: str | None = None, pincode: str | None = None
-) -> dict | None:
-    """Forward geocodes an Indian city or 6-digit pincode via Nominatim (cached)."""
-    query_text = (pincode or city or "").strip()
-    if not query_text:
+def _nearest_known_city(lat: float, lng: float) -> tuple[str, str, float]:
+    best = ("India", "India", 9999.0)
+    for canonical, state, c_lat, c_lng, _ in INDIAN_CITIES.values():
+        d = _haversine_km(lat, lng, c_lat, c_lng)
+        if d < best[2]:
+            best = (canonical, state, d)
+    return best
+
+
+async def _geocode_via_open_meteo(query_text: str) -> dict | None:
+    """Fast, free, cloud-IP friendly Indian city/town geocoder via Open-Meteo."""
+    params = {
+        "name": query_text,
+        "count": 5,
+        "language": "en",
+        "format": "json",
+        "countryCode": "IN",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=8.0, headers={"User-Agent": USER_AGENT}) as client:
+            resp = await client.get(OPEN_METEO_GEOCODE_URL, params=params)
+            if resp.status_code != 200:
+                return None
+            results = resp.json().get("results") or []
+            for r in results:
+                lat = float(r["latitude"])
+                lng = float(r["longitude"])
+                if 6.0 <= lat <= 38.0 and 68.0 <= lng <= 98.0:
+                    return {
+                        "lat": lat,
+                        "lng": lng,
+                        "bbox": _make_bbox(lat, lng, half_deg=0.16),
+                        "city": r.get("name") or query_text,
+                        "state": r.get("admin1") or "India",
+                    }
+    except (httpx.HTTPError, ValueError, KeyError):
         return None
+    return None
 
-    cache_key = f"fwd:{query_text.lower()}"
-    cached = _cache_get(_GEO_CACHE, cache_key)
-    if cached is not None:
-        return cached
 
+async def _resolve_india_pincode(pincode: str) -> dict | None:
+    """Resolves a 6-digit Indian pincode via India Post API + Open-Meteo coordinates."""
+    try:
+        async with httpx.AsyncClient(timeout=8.0, headers={"User-Agent": USER_AGENT}) as client:
+            resp = await client.get(INDIA_POST_PINCODE_URL.format(pincode=pincode))
+            if resp.status_code == 200:
+                payload = resp.json()
+                if isinstance(payload, list) and payload and payload[0].get("Status") == "Success":
+                    offices = payload[0].get("PostOffice") or []
+                    if offices:
+                        po = offices[0]
+                        district = (po.get("District") or po.get("Division") or "").strip()
+                        state = (po.get("State") or "India").strip()
+                        if district:
+                            key = district.lower()
+                            if key in INDIAN_CITIES:
+                                cname, cstate, lat, lng, _ = INDIAN_CITIES[key]
+                                return {
+                                    "lat": lat,
+                                    "lng": lng,
+                                    "bbox": _make_bbox(lat, lng, half_deg=0.16),
+                                    "city": cname,
+                                    "state": cstate,
+                                }
+                            geo = await _geocode_via_open_meteo(district)
+                            if geo:
+                                geo["state"] = state or geo["state"]
+                                return geo
+    except (httpx.HTTPError, ValueError, KeyError):
+        pass
+    return None
+
+
+async def _geocode_via_nominatim(query_text: str) -> dict | None:
     params = {
         "q": f"{query_text}, India",
         "format": "jsonv2",
@@ -157,12 +311,9 @@ async def resolve_india_city_or_pincode(
         "countrycodes": "in",
         "limit": 1,
     }
-    headers = {
-        "User-Agent": settings.NOMINATIM_USER_AGENT,
-        "Accept-Language": "en",
-    }
+    headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
     try:
-        async with httpx.AsyncClient(timeout=10.0, headers=headers) as client:
+        async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
             resp = await client.get(NOMINATIM_SEARCH_URL, params=params)
             if resp.status_code != 200:
                 return None
@@ -174,60 +325,113 @@ async def resolve_india_city_or_pincode(
             lng = float(top["lon"])
             if not (6.0 <= lat <= 38.0 and 68.0 <= lng <= 98.0):
                 return None
-            raw_bb = [float(x) for x in top.get("boundingbox", [])] if top.get("boundingbox") else None
-            resolved_city, resolved_state = _extract_city_state(
-                top.get("address") or {}, fallback_city=city
+            addr = top.get("address") or {}
+            city = (
+                addr.get("city")
+                or addr.get("town")
+                or addr.get("state_district")
+                or addr.get("county")
+                or query_text
             )
-            info = {
+            city = re.sub(r"\s+District$", "", city.strip(), flags=re.IGNORECASE)
+            state = (addr.get("state") or "India").strip()
+            return {
                 "lat": lat,
                 "lng": lng,
-                "bbox": _clamp_bbox(lat, lng, raw_bb),
-                "city": resolved_city or query_text,
-                "state": resolved_state or "India",
+                "bbox": _make_bbox(lat, lng, half_deg=0.16),
+                "city": city,
+                "state": state,
             }
-            _cache_set(_GEO_CACHE, cache_key, info, GEO_CACHE_TTL_SECONDS)
-            return info
     except (httpx.HTTPError, ValueError, KeyError):
         return None
 
 
+async def resolve_india_city_or_pincode(
+    city: str | None = None, pincode: str | None = None
+) -> dict | None:
+    """4-tier Render-proof geocoder: Built-in India Cities -> India Post -> Open-Meteo -> Nominatim."""
+    raw = (pincode or city or "").strip()
+    if not raw:
+        return None
+
+    clean_key = re.sub(r"\s+", " ", raw.lower()).split(",")[0].strip()
+    cache_key = f"fwd:{clean_key}"
+    cached = _cache_get(_GEO_CACHE, cache_key)
+    if cached is not None:
+        return cached
+
+    info = None
+
+    # Tier 1: Instant built-in Indian city table (0 ms, never blocked)
+    if clean_key in INDIAN_CITIES:
+        cname, cstate, lat, lng, _ = INDIAN_CITIES[clean_key]
+        info = {
+            "lat": lat,
+            "lng": lng,
+            "bbox": _make_bbox(lat, lng, half_deg=0.16),
+            "city": cname,
+            "state": cstate,
+        }
+
+    # Tier 2: 6-digit Indian pincode via India Post
+    if info is None and re.fullmatch(r"\d{6}", clean_key):
+        info = await _resolve_india_pincode(clean_key)
+
+    # Tier 3: Open-Meteo Geocoding API (fast, free, cloud-IP friendly)
+    if info is None:
+        info = await _geocode_via_open_meteo(clean_key)
+
+    # Tier 4: Nominatim fallback
+    if info is None:
+        info = await _geocode_via_nominatim(raw)
+
+    if info is not None:
+        _cache_set(_GEO_CACHE, cache_key, info, GEO_CACHE_TTL_SECONDS)
+    return info
+
+
 async def reverse_geocode_india(lat: float, lng: float) -> dict:
-    """Reverse geocodes GPS coordinates to city/state via Nominatim (cached)."""
+    """Reverse geocodes GPS to Indian city/state with instant nearest-city fallback."""
     cache_key = f"rev:{round(lat, 2)}:{round(lng, 2)}"
     cached = _cache_get(_GEO_CACHE, cache_key)
     if cached is not None:
         return cached
 
-    params = {
-        "lat": lat,
-        "lon": lng,
-        "format": "jsonv2",
-        "addressdetails": 1,
-        "zoom": 10,
-    }
-    headers = {
-        "User-Agent": settings.NOMINATIM_USER_AGENT,
-        "Accept-Language": "en",
-    }
     city_name = None
     state_name = None
-    raw_bb = None
-
+    headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
     try:
-        async with httpx.AsyncClient(timeout=10.0, headers=headers) as client:
-            resp = await client.get(NOMINATIM_REVERSE_URL, params=params)
+        async with httpx.AsyncClient(timeout=6.0, headers=headers) as client:
+            resp = await client.get(
+                NOMINATIM_REVERSE_URL,
+                params={"lat": lat, "lon": lng, "format": "jsonv2", "addressdetails": 1, "zoom": 10},
+            )
             if resp.status_code == 200:
-                data = resp.json()
-                city_name, state_name = _extract_city_state(data.get("address") or {})
-                if data.get("boundingbox"):
-                    raw_bb = [float(x) for x in data["boundingbox"]]
+                addr = resp.json().get("address") or {}
+                raw_city = (
+                    addr.get("city")
+                    or addr.get("town")
+                    or addr.get("municipality")
+                    or addr.get("state_district")
+                    or addr.get("county")
+                    or addr.get("village")
+                )
+                if raw_city:
+                    city_name = re.sub(r"\s+District$", "", raw_city.strip(), flags=re.IGNORECASE)
+                state_name = (addr.get("state") or "").strip() or None
     except (httpx.HTTPError, ValueError):
         pass
+
+    # Fallback if Nominatim blocks cloud IP
+    if not city_name:
+        nearest_city, nearest_state, dist_km = _nearest_known_city(lat, lng)
+        city_name = nearest_city if dist_km <= 35 else f"Near {nearest_city}"
+        state_name = state_name or nearest_state
 
     info = {
         "lat": lat,
         "lng": lng,
-        "bbox": _clamp_bbox(lat, lng, raw_bb, min_half_deg=0.12, max_half_deg=0.20),
+        "bbox": _make_bbox(lat, lng, half_deg=0.16),
         "city": city_name,
         "state": state_name or "India",
     }
@@ -317,8 +521,8 @@ def _build_full_address(tags: dict, fallback_city: str, fallback_state: str) -> 
 
 def _parse_osm_element(
     elem: dict,
-    center_lat: float,
-    center_lng: float,
+    ref_lat: float,
+    ref_lng: float,
     city_hint: str | None = None,
     state_hint: str | None = None,
 ) -> VaidyaCard | None:
@@ -327,7 +531,6 @@ def _parse_osm_element(
     if len(name) < 3:
         return None
 
-    # Exclude non-healthcare POIs (roads, restaurants, transit, etc.)
     if any(k in tags for k in ("highway", "railway", "waterway", "natural", "landuse", "public_transport")):
         return None
     amenity = (tags.get("amenity") or "").lower()
@@ -385,8 +588,8 @@ def _parse_osm_element(
         specializations.append("Digestive Disorders")
     if any(k in name_low for k in ("women", "gynae", "maternity", "streeroga")):
         specializations.append("Women's Health")
-    if amenity == "pharmacy" or shop in ("herbalist", "chemist") or any(
-        k in name_low for k in ("aushadhalaya", "pharmacy", "medical", "store", "dispensary")
+    if amenity == "pharmacy" or shop in ("herbalist", "chemist", "health_food", "medical_supply") or any(
+        k in name_low for k in ("aushadhalaya", "pharmacy", "medical", "store", "dispensary", "patanjali")
     ):
         specializations.append("Herbal Dispensary")
 
@@ -424,7 +627,7 @@ def _parse_osm_element(
         teleconsultation_available=False,
         consultation_fee_inr=None,
         verified=True,
-        distance_km=_haversine_km(center_lat, center_lng, el_lat, el_lng),
+        distance_km=_haversine_km(ref_lat, ref_lng, el_lat, el_lng),
         source="openstreetmap_live",
         attribution="© OpenStreetMap contributors (ODbL)",
         schema_version=1,
@@ -432,53 +635,68 @@ def _parse_osm_element(
     )
 
 
+async def _run_overpass_ql(ql: str, timeout_s: float = 12.0) -> list[dict]:
+    headers = {"User-Agent": USER_AGENT}
+    for endpoint in OVERPASS_ENDPOINTS:
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
+                resp = await client.post(endpoint, data={"data": ql})
+                if resp.status_code == 200:
+                    data = resp.json()
+                    return data.get("elements") or []
+        except (httpx.HTTPError, ValueError):
+            continue
+    return []
+
+
 async def _query_overpass_live(
     bbox: tuple[float, float, float, float],
-    center_lat: float,
-    center_lng: float,
+    ref_lat: float,
+    ref_lng: float,
     city_hint: str | None = None,
     state_hint: str | None = None,
 ) -> list[VaidyaCard]:
     south, west, north, east = bbox
     bbox_str = f"{south},{west},{north},{east}"
 
-    overpass_ql = (
-        f"[out:json][timeout:15];"
+    # Pass 1: Fast tag-indexed healthcare/Ayurveda query (completes in ~1-2s even in Mumbai/Delhi)
+    fast_ql = (
+        f"[out:json][timeout:10];"
         f"("
         f'nwr["healthcare:speciality"~"ayurved|ayush|panchakarma",i]({bbox_str});'
         f'nwr["amenity"~"clinic|hospital|doctors|pharmacy"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
-        f'nwr["healthcare"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva",i]({bbox_str});'
-        f'nwr["name"~"ayurved|panchakarma|patanjali chikitsalaya|arya vaidya|kottakkal|aushadhalaya|vaidya.*(clinic|hospital|centre|center)|ayush.*(hospital|clinic|dispensary|centre|center)",i]({bbox_str});'
+        f'nwr["healthcare"]["name"~"ayurved|vaidya|panchakarma|patanjali|kottakkal|ayush|chikitsalaya|aushadhalaya|jiva|baidyanath",i]({bbox_str});'
+        f'nwr["shop"~"herbalist|chemist|health_food|medical_supply"]["name"~"ayurved|patanjali|kottakkal|baidyanath|vaidya|aushadhalaya|jiva",i]({bbox_str});'
         f");"
-        f"out center 120;"
+        f"out center 100;"
     )
+    elements = await _run_overpass_ql(fast_ql, timeout_s=12.0)
 
-    headers = {"User-Agent": settings.NOMINATIM_USER_AGENT}
-    elements: list[dict] = []
-    for endpoint in OVERPASS_ENDPOINTS:
-        try:
-            async with httpx.AsyncClient(timeout=18.0, headers=headers) as client:
-                resp = await client.post(endpoint, data={"data": overpass_ql})
-                if resp.status_code == 200:
-                    data = resp.json()
-                    elements = data.get("elements") or []
-                    break
-        except (httpx.HTTPError, ValueError):
-            continue
+    # Pass 2: Lightweight nodes-only name scan ONLY when Pass 1 has < 5 results
+    if len(elements) < 5:
+        node_ql = (
+            f"[out:json][timeout:10];"
+            f"("
+            f'node["name"~"ayurved|panchakarma|patanjali|kottakkal|arya vaidya|aushadhalaya|chikitsalaya",i]({bbox_str});'
+            f");"
+            f"out 80;"
+        )
+        extra = await _run_overpass_ql(node_ql, timeout_s=11.0)
+        if extra:
+            elements = elements + extra
 
     cards: list[VaidyaCard] = []
     seen_keys: set[str] = set()
     for elem in elements:
         card = _parse_osm_element(
             elem,
-            center_lat=center_lat,
-            center_lng=center_lng,
+            ref_lat=ref_lat,
+            ref_lng=ref_lng,
             city_hint=city_hint,
             state_hint=state_hint,
         )
         if not card:
             continue
-        # Deduplicate same-name nodes located within ~100m of each other
         dedupe_key = (
             f"{re.sub(r'[^a-z0-9]+', '', card.name.lower())[:28]}:"
             f"{round(card.location.coordinates[1], 3)}:{round(card.location.coordinates[0], 3)}"
@@ -495,8 +713,8 @@ async def _query_overpass_live(
 async def _fetch_verified_self_registered_in_bbox(
     db: AsyncDatabase,
     bbox: tuple[float, float, float, float],
-    center_lat: float,
-    center_lng: float,
+    ref_lat: float,
+    ref_lng: float,
 ) -> list[VaidyaCard]:
     """Merges only admin-verified self-registered practitioners (never pre-seeded dummy entries)."""
     south, west, north, east = bbox
@@ -510,7 +728,7 @@ async def _fetch_verified_self_registered_in_bbox(
         },
     }
     docs = await db.vaidyas.find(query).limit(50).to_list(length=50)
-    return [serialize_vaidya(d, center_lat=center_lat, center_lng=center_lng) for d in docs]
+    return [serialize_vaidya(d, center_lat=ref_lat, center_lng=ref_lng) for d in docs]
 
 
 async def search_vaidyas_live(
@@ -526,7 +744,7 @@ async def search_vaidyas_live(
 ) -> VaidyaSearchResponse:
     skip = (page - 1) * limit
 
-    # Mode 1: Explicit Teleconsultation filter (verified online practitioners)
+    # Mode 1: Explicit Teleconsultation filter
     if teleconsult_only:
         query: dict = {"verified": True, "teleconsultation_available": True}
         if specialization and specialization.strip():
@@ -569,7 +787,7 @@ async def search_vaidyas_live(
         mode = "live_city"
         cache_key = f"city:{(resolved_city or city or pincode or '').lower().strip()}"
 
-    # Mode 4: No location supplied -> do NOT dump pre-saved DB entries
+    # Mode 4: No location supplied
     else:
         return VaidyaSearchResponse(
             items=[],
@@ -577,28 +795,107 @@ async def search_vaidyas_live(
             fallback_mode="directory",
         )
 
+    fallback_notice: str | None = None
+    final_city = resolved_city
+    final_state = resolved_state
+    final_center = [round(lng, 6), round(lat, 6)]
+
     cached_bundle = _cache_get(_LIVE_CACHE, cache_key)
     if cached_bundle is not None:
         all_cards: list[VaidyaCard] = list(cached_bundle["cards"])
+        fallback_notice = cached_bundle.get("fallback_notice")
+        final_city = cached_bundle.get("final_city") or resolved_city
+        final_state = cached_bundle.get("final_state") or resolved_state
+        final_center = cached_bundle.get("final_center") or final_center
+        mode = cached_bundle.get("mode") or mode
     else:
+        # Stage 1: Exact city / GPS bounding box (~18 km radius)
         live_osm_cards = await _query_overpass_live(
             bbox=bbox,
-            center_lat=lat,
-            center_lng=lng,
+            ref_lat=lat,
+            ref_lng=lng,
             city_hint=resolved_city,
             state_hint=resolved_state,
         )
         self_reg_cards = await _fetch_verified_self_registered_in_bbox(
             db=db,
             bbox=bbox,
-            center_lat=lat,
-            center_lng=lng,
+            ref_lat=lat,
+            ref_lng=lng,
         )
-        # Put verified self-registered practitioners first, followed by live OSM sorted by distance
         all_cards = self_reg_cards + live_osm_cards
-        _cache_set(_LIVE_CACHE, cache_key, {"cards": all_cards}, LIVE_CACHE_TTL_SECONDS)
 
-    # Filter by specialization if selected
+        # Stage 2: If 0 found locally, auto-expand to ~55 km regional window around user
+        if not all_cards:
+            wide_bbox = _make_bbox(lat, lng, half_deg=0.50)
+            wide_osm = await _query_overpass_live(
+                bbox=wide_bbox,
+                ref_lat=lat,
+                ref_lng=lng,
+                city_hint=resolved_city,
+                state_hint=resolved_state,
+            )
+            wide_self = await _fetch_verified_self_registered_in_bbox(
+                db=db,
+                bbox=wide_bbox,
+                ref_lat=lat,
+                ref_lng=lng,
+            )
+            all_cards = wide_self + wide_osm
+            if all_cards:
+                mode = "nearby_city"
+                fallback_notice = (
+                    f"No Ayurvedic centers were mapped right inside {resolved_city or 'your immediate area'}. "
+                    f"Showing {len(all_cards)} live centers from nearby surrounding areas."
+                )
+
+        # Stage 3: If STILL 0 found, automatically search the nearest major Indian city live
+        if not all_cards:
+            for hub in _nearest_major_hubs(lat, lng, exclude_city=resolved_city, top_n=2):
+                hub_bbox = _make_bbox(hub["lat"], hub["lng"], half_deg=0.18)
+                hub_osm = await _query_overpass_live(
+                    bbox=hub_bbox,
+                    ref_lat=lat,
+                    ref_lng=lng,
+                    city_hint=hub["city"],
+                    state_hint=hub["state"],
+                )
+                hub_self = await _fetch_verified_self_registered_in_bbox(
+                    db=db,
+                    bbox=hub_bbox,
+                    ref_lat=lat,
+                    ref_lng=lng,
+                )
+                hub_cards = hub_self + hub_osm
+                if hub_cards:
+                    all_cards = hub_cards
+                    mode = "nearby_city"
+                    final_city = hub["city"]
+                    final_state = hub["state"]
+                    final_center = [round(hub["lng"], 6), round(hub["lat"], 6)]
+                    fallback_notice = (
+                        f"No Ayurvedic centers are currently mapped in {resolved_city or 'your exact location'}. "
+                        f"Showing live centers from the nearest major city: {hub['city']} (~{round(hub['dist_km'])} km away)."
+                    )
+                    break
+
+        # Only cache non-empty results so transient upstream hiccups are never stuck in cache
+        if all_cards:
+            _cache_set(
+                _LIVE_CACHE,
+                cache_key,
+                {
+                    "cards": all_cards,
+                    "fallback_notice": fallback_notice,
+                    "final_city": final_city,
+                    "final_state": final_state,
+                    "final_center": final_center,
+                    "mode": mode,
+                },
+                LIVE_CACHE_TTL_SECONDS,
+            )
+
+    # Apply specialization filter cleanly
     if specialization and specialization.strip():
         spec_low = specialization.strip().lower()
         filtered = [
@@ -612,11 +909,12 @@ async def search_vaidyas_live(
     return VaidyaSearchResponse(
         items=paged,
         total=len(filtered),
-        search_center=[round(lng, 6), round(lat, 6)],
+        search_center=final_center,
         applied_radius_km=None,
-        radius_expanded=False,
-        resolved_city=resolved_city,
-        resolved_state=resolved_state,
+        radius_expanded=(mode == "nearby_city"),
+        resolved_city=final_city,
+        resolved_state=final_state,
+        fallback_notice=fallback_notice,
         fallback_mode=mode,
     )
 

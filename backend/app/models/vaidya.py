@@ -46,9 +46,11 @@ class VaidyaSearchResponse(BaseModel):
     radius_expanded: bool = False
     resolved_city: str | None = None
     resolved_state: str | None = None
+    fallback_notice: str | None = None
     fallback_mode: Literal[
         "live_city",
         "live_gps",
+        "nearby_city",
         "nearby",
         "radius_expanded",
         "teleconsultation",

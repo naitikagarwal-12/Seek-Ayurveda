@@ -52,6 +52,7 @@ export default function VaidyaLocator() {
   const [vaidyas, setVaidyas] = useState([]);
   const [searchCenter, setSearchCenter] = useState(null); // [lng, lat]
   const [resolvedLabel, setResolvedLabel] = useState('');
+  const [fallbackNotice, setFallbackNotice] = useState(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -124,12 +125,14 @@ export default function VaidyaLocator() {
         setVaidyas([]);
         setSearchCenter(null);
         setResolvedLabel('');
+        setFallbackNotice(null);
         setHasSearched(false);
         return;
       }
 
       setLoading(true);
       setError(null);
+      setFallbackNotice(null);
       setHasSearched(true);
 
       try {
@@ -159,10 +162,12 @@ export default function VaidyaLocator() {
         setResolvedLabel(
           [data.resolved_city, data.resolved_state].filter(Boolean).join(', ') || trimmed
         );
+        setFallbackNotice(data.fallback_notice || null);
         setSelectedId(list[0]?.id || list[0]?.external_id || null);
       } catch (err) {
         setError(err.message || 'Unable to fetch live Ayurvedic centers right now.');
         setVaidyas([]);
+        setFallbackNotice(null);
       } finally {
         setLoading(false);
       }
@@ -464,6 +469,9 @@ export default function VaidyaLocator() {
                   stopLiveTracking();
                   setCoords(null);
                   setVaidyas([]);
+                  setSearchCenter(null);
+                  setResolvedLabel('');
+                  setFallbackNotice(null);
                   setHasSearched(false);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-safe-tint text-safe font-mono text-[11px]"
@@ -486,6 +494,14 @@ export default function VaidyaLocator() {
           </div>
         </div>
       </form>
+
+      {/* Nearby-City Fallback Notice Banner */}
+      {fallbackNotice && !loading && (
+        <div className="p-3.5 rounded-md bg-moderate-tint text-moderate flex items-center gap-2.5 text-body-sm border border-outline">
+          <Navigation className="w-4 h-4 shrink-0" />
+          <span>{fallbackNotice}</span>
+        </div>
+      )}
 
       {/* 2-Column Split: Synced Cards + Live Hybrid Map */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

@@ -68,7 +68,7 @@ export const pantryApi = {
  * Vaidya-Locator
  */
 export const vaidyaApi = {
-  nearby: (params = {}) => apiClient.get('/api/v1/vaidyas/nearby', { params }),
+  nearby: (params = {}) => apiClient.get('/api/v1/vaidyas/nearby', { params, timeout: 35000 }),
   specializations: () => apiClient.get('/api/v1/vaidyas/specializations'),
   register: (payload) => apiClient.post('/api/v1/vaidyas/register', payload),
 };
