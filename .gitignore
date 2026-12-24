@@ -13,7 +13,6 @@ venv/
 backend/.env
 frontend/.env
 frontend/.env.local
-mail-service/.env
 
 # Node / Vite (for your friend's frontend later)
 frontend/node_modules/
