@@ -8,9 +8,12 @@ venv/
 
 # Environment & Secrets (NEVER commit real keys)
 .env
+.env.*
+!.env.example
 backend/.env
 frontend/.env
 frontend/.env.local
+mail-service/.env
 
 # Node / Vite (for your friend's frontend later)
 frontend/node_modules/

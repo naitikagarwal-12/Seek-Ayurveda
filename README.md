@@ -2,7 +2,7 @@
 
 **Ancient Ayurvedic wisdom, engineered for modern wellness.**
 
-SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulations for ingredient purity, aligns everyday meals with your Prakriti (Dosha) and local weather (Ritucharya), helps locate verified NCISM-registered Vaidyas, and surfaces evidence-badged Ayurvedic research and official policy updates.
+SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulations for ingredient purity, aligns everyday meals with your Prakriti (Dosha) and local weather (Ritucharya), locates verified NCISM-registered Vaidyas with real-time GPS tracking, surfaces evidence-badged Ayurvedic research and official policy updates, and provides a role-protected Admin Panel for moderation and system health.
 
 - **Production Backend API:** `https://seekayurveda-api.onrender.com`
 - **Interactive API Docs (Swagger):** `https://seekayurveda-api.onrender.com/docs`
@@ -17,14 +17,16 @@ SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulation
 
 | Module | Route | Highlights |
 | --- | --- | --- |
-| **Landing Experience** | `/` | Full-bleed atmospheric hero with Three.js aura particles, smooth bottom surface fade, theme-aware GSAP scroll progress bar, jumbled-width modular bento cards with radial outward hover fill (desktop/tablet) + one-card-at-a-time snap carousel (mobile). |
-| **Auth & Prakriti Profile** | `/auth`, `/profile`, `/dosha-quiz` | Split-screen sign-in/sign-up with JWT + Argon2 auth, silent token refresh, optional Google OAuth (`@react-oauth/google`), 10-question Prakriti assessment quiz, and editable Health Profile (allergies, conditions, diet, pregnancy safety mode, location). |
-| **Product Safety Scanner** | `/scanner` | Multi-photo label upload (1–3 photos) with Vision OCR, blur/unreadable text warnings, RapidFuzz + Open Beauty Facts + PubChem fallback matching, deterministic 0–100 Safety Score gauge, Dosha insights, non-Ayurvedic analysis blocker, and paginated scan history. |
+| **Landing Experience** | `/` | Full-bleed atmospheric hero with Three.js aura particles, self-hosted Borel cursive wordmark, smooth bottom surface fade, theme-aware GSAP scroll progress bar, jumbled-width modular bento cards with radial outward hover fill (desktop/tablet) + one-card-at-a-time snap carousel (mobile), and responsive slide-over sidebar navigation. |
+| **Auth & Prakriti Profile** | `/auth`, `/profile`, `/dosha-quiz` | Split-screen sign-in/sign-up with JWT + Argon2 auth, regex password validation checklist, silent token refresh, Google OAuth (`@react-oauth/google` → `/api/v1/auth/google`), 10-question Prakriti assessment quiz, and editable Health Profile. |
+| **Product Safety Scanner** | `/scanner` | Multi-photo label upload (1–3 photos) with Vision OCR, blur warnings, RapidFuzz + Open Beauty Facts + PubChem fallback matching, deterministic 0–100 Safety Score gauge, Dosha insights, non-Ayurvedic analysis blocker, and paginated scan history. |
 | **Ayush Pantry** | `/pantry` | Fridge photo detection, live Open-Meteo weather & Ritucharya season guidance, Viruddha Ahara incompatibility alerts, priority-ranked matched recipes (`priority_score`, `dosha_match_score`, `health_score`, missing ingredients), and bookmark toggling. |
-| **Vaidya-Locator** | `/vaidyas` | MongoDB `$geoNear` + Nominatim search by GPS, city, or pincode with progressive radius expansion (`15 → 50 → 200 km`), specialization filters, teleconsultation fallback, interactive coordinate map, and clinic self-registration. |
+| **Vaidya-Locator** | `/vaidyas` | MongoDB `$geoNear` + Nominatim search by GPS, city, or pincode with India bounds validation, progressive radius expansion (`15 → 50 → 200 km`), specialization filters, teleconsultation fallback, real-time Google Maps view (interactive multi-pin SDK with optional key, zero-key live embed fallback), turn-by-turn **Directions**, and clinic self-registration. |
 | **Information Hub** | `/info-hub` | 3-tab MongoDB-backed hub covering **Daily Authentic News** (`daily_news`), **Research Papers** (`research_paper` via Europe PMC / OpenAlex), and **PIB / Govt. of India Advisories** (`govt_news`) with evidence badges (`verified_news`, `human_clinical_trial`, `systematic_review`, `animal_or_lab_study`, `official_policy`). |
-| **AyurSaathi Assistant** | `/ayursaathi` & `⌘K` Dock | Botpress Webchat integration bridge with dynamic `/api/v1/ayursaathi/context` injection (Dosha, allergies, recent scans) and persistent Q&A bookmarks. |
-| **Contact & Support** | `/contact` | Glassmorphic support form with optional screenshot preview and Nodemailer serverless handler (`frontend/api/contact.js`) sending dual branded HTML emails (team notification + user confirmation). |
+| **AyurSaathi Assistant** | `/ayursaathi` & FAB | Botpress Webchat integration bridge with dynamic `/api/v1/ayursaathi/context` injection (Dosha, allergies, recent scans) and persistent Q&A bookmarks. |
+| **Contact & Support Mail** | `/contact` | Glassmorphic support form with optional attachment preview and unified, responsive, dark-mode-ready Nodemailer serverless functions (`frontend/api/contact.js` and `frontend/api/reply.js`) using an integrated overlaid botanical banner (zero banner attachments). |
+| **Admin Panel** | `/admin/*` | Role-protected (`role: "admin"`) moderation suite with live KPIs & Recharts visualizations (`/admin`), Vaidya verification queue (`/admin/vaidyas`), Ingredient KB moderation (`/admin/ingredients`), User directory & role management (`/admin/users`), and Info Hub sync / Redis health monitor (`/admin/info-hub`). |
+| **404 Error Page** | `*` | Full-screen forest-green responsive Not Found page with lotus-compass emblem and quick-route navigation. |
 
 ---
 
@@ -32,15 +34,15 @@ SeekAyurveda is a full-stack wellness platform that audits Ayurvedic formulation
 
 ### Frontend (`frontend/`)
 - **Framework:** React 19 + Vite 8 + React Router
-- **Styling:** Tailwind CSS 3 + CSS custom properties (Botanical Mist Light Mode & Deep Forest Dark Mode)
-- **Data & Auth:** Unified Axios client (`src/api/client.js`) with `{ success, data, error, meta }` envelope unwrapping, JWT attachment, silent `401` refresh, and `@react-oauth/google`
+- **Styling:** Tailwind CSS 3 + CSS custom properties (Botanical Mist Light Mode & Deep Forest Dark Mode), self-hosted **Borel** cursive wordmark font (`public/fonts/Borel-Regular.ttf`)
+- **Data, Auth & Charts:** Unified Axios client (`src/api/client.js`) with `{ success, data, error, meta }` envelope unwrapping, JWT attachment, silent `401` refresh, `@react-oauth/google`, and `recharts`
 - **Motion & 3D:** GSAP + `ScrollTrigger` choreography and lightweight Three.js ambient canvases (`HeroAuraCanvas`, `StarFieldCanvas`, `PurityLensCanvas`) respecting `prefers-reduced-motion`
-- **Icons & Email:** Lucide React, Nodemailer (`frontend/api/contact.js`)
+- **Serverless Email (`frontend/api/`):** Shared helper (`_mail.js`), `contact.js` (`POST /api/contact`), `reply.js` (`POST /api/reply`), and 3 unified responsive HTML templates (`userConfirmation.html`, `supportNotification.html`, `adminReply.html`)
 
 ### Backend (`backend/`)
 - **Framework:** FastAPI + Pydantic v2 + Uvicorn
-- **Database:** MongoDB Atlas (`users`, `ingredients_kb`, `product_scans`, `recipes`, `pantry_logs`, `vaidyas`, `news_articles`, `ayursaathi_bookmarks`, `api_cache`)
-- **Security:** Argon2 password hashing, JWT access/refresh tokens, rate limiting, and `X-Cron-Secret` protection for scheduled syncs
+- **Database & Cache:** MongoDB Atlas (`users`, `ingredients_kb`, `product_scans`, `recipes`, `pantry_logs`, `vaidyas`, `news_articles`, `ayursaathi_bookmarks`, `api_cache`) + optional async **Redis** (`REDIS_URL`) with graceful MongoDB `api_cache` fallback
+- **Security:** Argon2 password hashing (`pwdlib[argon2]`), JWT access/refresh tokens, `require_admin` RBAC dependency, Google ID token verification, rate limiting, and `X-Cron-Secret` protection
 - **External Integrations:** Gemini Vision/AI, Cloudinary, RapidFuzz, Open Beauty Facts, PubChem, Open-Meteo, Nominatim, Europe PMC, OpenAlex, and PIB RSS
 
 ---
@@ -53,36 +55,41 @@ Seek_Ayurveda/
 │   └── daily-news-sync.yml        # Scheduled Info Hub ingestion cron
 ├── backend/
 │   ├── app/
-│   │   ├── core/                  # Config, MongoDB, security, rate limit, AI & storage
-│   │   ├── models/                # Pydantic schemas (user, scanner, pantry, vaidya, info_hub)
-│   │   ├── routers/               # FastAPI v1 routes
-│   │   ├── services/              # OCR, scoring, Dosha, recipes, geo, Info Hub pipelines
+│   │   ├── core/                  # Config, MongoDB, Redis/Mongo cache, security, RBAC, AI & storage
+│   │   ├── models/                # Pydantic schemas (user, admin, scanner, pantry, vaidya, info_hub)
+│   │   ├── routers/               # FastAPI v1 routes (incl. auth_google & admin)
+│   │   ├── services/              # OCR, scoring, Dosha, recipes, geo, Info Hub, admin services
 │   │   ├── utils/                 # Exceptions & text normalization
 │   │   └── main.py
-│   ├── data/                      # Curated seed datasets (ingredients, recipes, vaidyas, rules)
-│   ├── scripts/                   # DB seeding, validation, and OSM Vaidya fetcher
+│   ├── data/                      # Curated seed datasets
+│   ├── scripts/                   # DB seeding, validation, OSM fetcher & create_admin.py
 │   ├── tests/                     # Pytest unit tests
 │   ├── .env.example
+│   ├── Dockerfile
 │   ├── render.yaml
 │   └── requirements.txt
 ├── docs/
 │   ├── API_CONTRACT.md            # Full v1 API & response envelope specification
 │   └── README.md                  # Backend quick reference
 ├── frontend/
-│   ├── api/                       # Vercel serverless Nodemailer contact handler & HTML templates
-│   ├── public/                    # Botanical hero & email banner assets
+│   ├── api/                       # Vercel serverless Nodemailer handlers & responsive templates
+│   │   ├── _mail.js
+│   │   ├── contact.js
+│   │   ├── reply.js
+│   │   └── templates/             # userConfirmation.html, supportNotification.html, adminReply.html
+│   ├── public/                    # Botanical assets, email banner & self-hosted Borel font
 │   ├── src/
 │   │   ├── api/                   # Axios client & endpoint bindings
-│   │   ├── components/            # Auth, Botpress, Home, Layout, Three.js, and UI primitives
+│   │   ├── components/            # Admin, Auth, Botpress, Home, Layout, Three.js, UI & Vaidya Maps
 │   │   ├── context/               # AuthContext, ThemeContext, ToastContext
 │   │   ├── data/                  # 10-question Prakriti assessment metadata
-│   │   ├── pages/                 # All route views
-│   │   └── utils/                 # Formatters, safety tones, pagination helpers
+│   │   ├── pages/                 # Public routes + pages/admin/*
+│   │   └── utils/                 # Formatters, validation regex, safety tones, pagination
 │   ├── .env.example
-│   ├── index.html
-│   ├── package.json
-│   ├── tailwind.config.js
+│   ├── Dockerfile
+│   ├── vercel.json                # SPA rewrites excluding /api/*
 │   └── vite.config.js
+├── docker-compose.yml             # Local backend + frontend + optional Redis stack
 └── .gitignore
 ```
 
@@ -90,19 +97,18 @@ Seek_Ayurveda/
 
 ## Local Setup & Execution
 
-### Prerequisites
-- **Node.js** 18+ and `npm`
-- **Python** 3.11+
-- **MongoDB Atlas** connection URI (for running the backend locally)
-
-### 1. Clone the Repository
+### Option 1: Docker Compose (Recommended Full Stack)
 
 ```bash
-git clone https://github.com/pankaj-choudhary786/Seek_Ayurveda.git
-cd Seek_Ayurveda
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+# Fill in required secrets in both .env files
+docker compose up --build
 ```
 
-### 2. Backend Setup (FastAPI)
+### Option 2: Manual Local Setup
+
+#### 1. Backend (FastAPI)
 
 **Windows (PowerShell):**
 ```powershell
@@ -111,7 +117,6 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Fill in MONGO_URI, JWT_SECRET_KEY, GEMINI_API_KEY, CLOUDINARY_URL, etc.
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -131,28 +136,25 @@ Optional backend tasks:
 python scripts/validate_data.py
 python scripts/seed_db.py
 
+# Create or promote an Admin user (Argon2 hashed, follows users schema)
+python -m scripts.create_admin --email your-admin@example.com --name "SeekAyurveda Admin"
+
 # Run unit tests
 pytest
 ```
 
-### 3. Frontend Setup (React + Vite)
-
-Open a new terminal from the repository root:
+#### 2. Frontend (React + Vite)
 
 ```powershell
 cd frontend
 npm install
 Copy-Item .env.example .env
-# Edit .env to point VITE_API_BASE_URL to http://127.0.0.1:8000
-# or https://seekayurveda-api.onrender.com
 npm run dev
 ```
 
-On macOS / Linux, replace `Copy-Item` with `cp .env.example .env`.
+On macOS / Linux, replace `Copy-Item` with `cp`. The dev server starts at `http://localhost:5173`.
 
-The dev server starts at `http://localhost:5173`.
-
-### 4. Production Build & Preview (Frontend)
+#### 3. Production Build & Preview (Frontend)
 
 ```bash
 cd frontend
@@ -164,20 +166,32 @@ npm run preview
 
 ## Environment Variables
 
-### Frontend (`frontend/.env`)
+### Frontend (`frontend/.env` locally / Vercel Environment Variables in production)
 
-| Variable | Description |
-| --- | --- |
-| `VITE_API_BASE_URL` | FastAPI base URL without trailing slash (`http://localhost:8000` or `https://seekayurveda-api.onrender.com`). |
-| `VITE_GOOGLE_CLIENT_ID` | Optional Google OAuth 2.0 Web Client ID for `@react-oauth/google`. |
-| `VITE_CONTACT_API_URL` | Contact form endpoint (defaults to `/api/contact` for `frontend/api/contact.js`). |
-| `VITE_BOTPRESS_SCRIPT_URL` | Optional Botpress Webchat loader script URL. |
-| `VITE_BOTPRESS_CONFIG_URL` | Optional Botpress Webchat config JSON URL. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SUPPORT_RECEIVER_EMAIL`, `APP_PUBLIC_URL` | Server-side Nodemailer SMTP settings (do **not** prefix with `VITE_`). |
+| Variable | Required | Description |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | Yes | FastAPI base URL without trailing slash (e.g. `https://seekayurveda-api.onrender.com`). |
+| `VITE_GOOGLE_CLIENT_ID` | Optional | Google OAuth 2.0 Web Client ID (must match backend `GOOGLE_CLIENT_ID`). |
+| `VITE_CONTACT_API_URL` | Optional | Contact endpoint (defaults to `/api/contact` on Vercel). |
+| `VITE_BOTPRESS_SCRIPT_URL` | Optional | Botpress Webchat loader script URL. |
+| `VITE_BOTPRESS_CONFIG_URL` | Optional | Botpress Webchat config JSON URL. |
+| `VITE_GOOGLE_MAPS_API_KEY` | Optional | Google Maps JS API key for multi-pin styled map; leave blank for zero-key live Google Maps embed + GPS tracking. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SUPPORT_RECEIVER_EMAIL`, `APP_PUBLIC_URL` | For email | Server-side Nodemailer SMTP settings (**do not** prefix with `VITE_`). Use a 16-char Gmail App Password with port `587`. |
+| `ADMIN_REPLY_SECRET` | Optional | Shared secret header (`x-admin-reply-secret`) protecting `POST /api/reply`. |
 
-### Backend (`backend/.env`)
+### Backend (`backend/.env` locally / Render Environment Variables in production)
 
-See [`backend/.env.example`](backend/.env.example) for `MONGO_URI`, `MONGO_DB_NAME`, `JWT_SECRET_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDINARY_URL`, and `NOMINATIM_USER_AGENT`.
+See [`backend/.env.example`](backend/.env.example) for `ENVIRONMENT`, `FRONTEND_URL`, `MONGO_URI`, `MONGO_DB_NAME`, `JWT_SECRET_KEY`, `CRON_SECRET`, `GOOGLE_CLIENT_ID`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `CLOUDINARY_URL`, `NOMINATIM_USER_AGENT`, and optional `REDIS_URL` / `ADMIN_OVERVIEW_CACHE_TTL`.
+
+---
+
+## Admin Account Provisioning
+
+There is **no hardcoded default admin password** and no public admin registration route. To provision your admin account securely following the MongoDB `users` schema:
+
+1. Run `python -m scripts.create_admin --email your-admin@example.com --name "SeekAyurveda Admin"` from `backend/` (pointing to your Atlas `MONGO_URI`).
+2. Or promote an existing user in MongoDB Atlas (`users` collection) by setting `"role": "admin"`.
+3. Sign in at `/admin/login`.
 
 ---
 
@@ -197,10 +211,11 @@ Every backend endpoint responds with a uniform envelope:
 }
 ```
 
-See [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) for full request/response details across `/api/v1/auth`, `/api/v1/scanner`, `/api/v1/pantry`, `/api/v1/vaidyas`, `/api/v1/info-hub`, and `/api/v1/ayursaathi`.
+See [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) for full request/response details across `/api/v1/auth`, `/api/v1/admin`, `/api/v1/scanner`, `/api/v1/pantry`, `/api/v1/vaidyas`, `/api/v1/info-hub`, and `/api/v1/ayursaathi`.
 
 ---
 
-## Security Notes
-- Never commit `.env` files, SMTP credentials, JWT secrets, or API keys—all `.env` files are excluded via `.gitignore`.
-- The frontend contains **zero hardcoded mock datasets**; all views render live API responses with shimmering skeletons, empty states, and normalized error handling.
+## Security & Production Notes
+- Never commit `.env` files, SMTP App Passwords, JWT secrets, OAuth client secrets, or API keys — all `.env` files are excluded via `.gitignore`.
+- Admin endpoints enforce `require_admin` RBAC against MongoDB `users`; passwords are hashed with Argon2.
+- The frontend and backend contain **zero hardcoded mock datasets**; all views render live API responses with shimmering skeletons, empty states, and normalized error handling.
