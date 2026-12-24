@@ -20,6 +20,7 @@ import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import VaidyaGoogleMap from '../components/vaidyas/VaidyaGoogleMap';
+import { fetchLiveAyurvedaFromBrowser } from '../utils/liveOsmFallback';
 import { extractArray, formatLabel } from '../utils/format';
 
 const QUICK_CITIES = ['Jaipur', 'Kota', 'New Delhi', 'Mumbai', 'Bengaluru', 'Pune'];
@@ -155,16 +156,55 @@ export default function VaidyaLocator() {
 
         const res = await vaidyaApi.nearby(params);
         const data = res.data || {};
-        const list = extractArray(data, ['items', 'vaidyas', 'results']);
+        let list = extractArray(data, ['items', 'vaidyas', 'results']);
+        let notice = data.fallback_notice || null;
+        const center = Array.isArray(data.search_center) ? data.search_center : null;
+
+        // If Render's cloud IP was rate-limited by public OSM servers, fetch live from browser IP
+        if (!nextTeleconsult && list.length === 0 && center && center.length === 2) {
+          const browserRes = await fetchLiveAyurvedaFromBrowser({
+            lat: center[1],
+            lng: center[0],
+            cityHint: data.resolved_city || trimmed,
+            stateHint: data.resolved_state || 'India',
+            specialization: nextSpec || '',
+          });
+          if (browserRes.items.length > 0) {
+            list = browserRes.items;
+            notice = notice || browserRes.fallbackNotice;
+          }
+        }
 
         setVaidyas(list);
-        setSearchCenter(Array.isArray(data.search_center) ? data.search_center : null);
+        setSearchCenter(center);
         setResolvedLabel(
           [data.resolved_city, data.resolved_state].filter(Boolean).join(', ') || trimmed
         );
-        setFallbackNotice(data.fallback_notice || null);
+        setFallbackNotice(notice);
         setSelectedId(list[0]?.id || list[0]?.external_id || null);
       } catch (err) {
+        // Rescue live GPS lookup directly from browser if backend is temporarily unreachable
+        if (!nextTeleconsult && nextCoords) {
+          try {
+            const browserRes = await fetchLiveAyurvedaFromBrowser({
+              lat: nextCoords.lat,
+              lng: nextCoords.lng,
+              cityHint: '',
+              stateHint: 'India',
+              specialization: nextSpec || '',
+            });
+            if (browserRes.items.length > 0) {
+              setVaidyas(browserRes.items);
+              setSearchCenter([nextCoords.lng, nextCoords.lat]);
+              setResolvedLabel('Your Live GPS Area');
+              setFallbackNotice(browserRes.fallbackNotice);
+              setSelectedId(browserRes.items[0]?.id || browserRes.items[0]?.external_id || null);
+              return;
+            }
+          } catch {
+            // Fall through to standard error state
+          }
+        }
         setError(err.message || 'Unable to fetch live Ayurvedic centers right now.');
         setVaidyas([]);
         setFallbackNotice(null);

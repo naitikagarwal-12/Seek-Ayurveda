@@ -1,5 +1,6 @@
 import asyncio
 import math
+import os
 import re
 import time
 import httpx
@@ -12,11 +13,13 @@ OPEN_METEO_GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 INDIA_POST_PINCODE_URL = "https://api.postalpincode.in/pincode/{pincode}"
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
-PHOTON_SEARCH_URL = "https://photon.komoot.io/api"
+PHOTON_SEARCH_URL = "https://photon.komoot.io/api/"
+GEOAPIFY_PLACES_URL = "https://api.geoapify.com/v2/places"
 
 # Fast global public Overpass endpoints (raced with hedged fallback)
 OVERPASS_ENDPOINTS = (
     "https://overpass.private.coffee/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
     "https://overpass-api.de/api/interpreter",
 )
 
@@ -263,7 +266,9 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
         "countryCode": "IN",
     }
     try:
-        async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": USER_AGENT}) as client:
+        async with httpx.AsyncClient(
+            timeout=4.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        ) as client:
             resp = await client.get(OPEN_METEO_GEOCODE_URL, params=params)
             if resp.status_code != 200:
                 return None
@@ -286,7 +291,9 @@ async def _geocode_via_open_meteo(query_text: str) -> dict | None:
 
 async def _resolve_india_pincode(pincode: str) -> dict | None:
     try:
-        async with httpx.AsyncClient(timeout=4.0, headers={"User-Agent": USER_AGENT}) as client:
+        async with httpx.AsyncClient(
+            timeout=4.0, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        ) as client:
             resp = await client.get(INDIA_POST_PINCODE_URL.format(pincode=pincode))
             if resp.status_code == 200:
                 payload = resp.json()
@@ -326,7 +333,7 @@ async def _geocode_via_nominatim(query_text: str) -> dict | None:
     }
     headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
     try:
-        async with httpx.AsyncClient(timeout=3.0, headers=headers) as client:
+        async with httpx.AsyncClient(timeout=3.0, headers=headers, follow_redirects=True) as client:
             resp = await client.get(NOMINATIM_SEARCH_URL, params=params)
             if resp.status_code != 200:
                 return None
@@ -410,7 +417,7 @@ async def reverse_geocode_india(lat: float, lng: float) -> dict:
     state_name = None
     headers = {"User-Agent": USER_AGENT, "Accept-Language": "en"}
     try:
-        async with httpx.AsyncClient(timeout=2.5, headers=headers) as client:
+        async with httpx.AsyncClient(timeout=2.5, headers=headers, follow_redirects=True) as client:
             resp = await client.get(
                 NOMINATIM_REVERSE_URL,
                 params={"lat": lat, "lon": lng, "format": "jsonv2", "addressdetails": 1, "zoom": 10},
@@ -570,6 +577,116 @@ def _build_full_address(tags: dict, fallback_city: str, fallback_state: str) -> 
 
 
 # ---------------------------------------------------------------------------
+# ENGINE 0 (Optional): GEOAPIFY PLACES (If GEOAPIFY_API_KEY is set on Render)
+# ---------------------------------------------------------------------------
+async def _query_geoapify_live(
+    bbox: tuple[float, float, float, float],
+    ref_lat: float,
+    ref_lng: float,
+    city_hint: str | None = None,
+    state_hint: str | None = None,
+    timeout_s: float = 5.0,
+) -> list[VaidyaCard]:
+    api_key = (os.getenv("GEOAPIFY_API_KEY") or getattr(settings, "GEOAPIFY_API_KEY", None) or "").strip()
+    if not api_key:
+        return []
+
+    south, west, north, east = bbox
+    params = {
+        "categories": "healthcare",
+        "filter": f"rect:{west},{south},{east},{north}",
+        "bias": f"proximity:{ref_lng},{ref_lat}",
+        "limit": 100,
+        "apiKey": api_key,
+    }
+    try:
+        async with httpx.AsyncClient(
+            timeout=timeout_s, headers={"User-Agent": USER_AGENT}, follow_redirects=True
+        ) as client:
+            resp = await client.get(GEOAPIFY_PLACES_URL, params=params)
+            if resp.status_code != 200:
+                return []
+            features = resp.json().get("features") or []
+    except (httpx.HTTPError, ValueError, OSError):
+        return []
+
+    cards: list[VaidyaCard] = []
+    for feat in features:
+        props = feat.get("properties") or {}
+        raw_tags = (props.get("datasource") or {}).get("raw") or {}
+        name = re.sub(r"\s+", " ", str(props.get("name") or raw_tags.get("name") or "")).strip()
+        if len(name) < 3:
+            continue
+
+        speciality = str(raw_tags.get("healthcare:speciality") or "").lower()
+        if not (any(k in speciality for k in ("ayurved", "ayush", "panchakarma")) or AYURVEDA_NAME_RE.search(name)):
+            continue
+
+        coords = (feat.get("geometry") or {}).get("coordinates") or []
+        if len(coords) != 2:
+            continue
+        el_lng, el_lat = float(coords[0]), float(coords[1])
+        if not (6.0 <= el_lat <= 38.0 and 68.0 <= el_lng <= 98.0):
+            continue
+
+        facility_type, specializations = _classify_facility_and_specs(
+            name=name,
+            amenity=str(raw_tags.get("amenity") or "").lower(),
+            healthcare=str(raw_tags.get("healthcare") or "").lower(),
+            speciality=speciality,
+            shop=str(raw_tags.get("shop") or "").lower(),
+        )
+
+        city = _clean_text(props.get("city") or props.get("county") or city_hint, city_hint or "India", 100)
+        state = _clean_text(props.get("state") or state_hint, state_hint or "India", 100)
+        raw_pin = re.sub(r"\D+", "", str(props.get("postcode") or ""))
+        pincode = raw_pin[:10] if len(raw_pin) == 6 else None
+        line1 = _clean_text(
+            props.get("address_line2") or props.get("formatted") or props.get("street"),
+            f"{city}, {state}",
+            250,
+        )
+
+        contact_info = props.get("contact") or {}
+        phone = contact_info.get("phone") or raw_tags.get("phone") or raw_tags.get("contact:phone")
+        website = props.get("website") or raw_tags.get("website")
+        if isinstance(website, str) and website.strip() and not website.startswith(("http://", "https://")):
+            website = f"https://{website.strip()}"
+        timings = props.get("opening_hours") or raw_tags.get("opening_hours")
+
+        osm_id = raw_tags.get("osm_id") or props.get("place_id") or abs(hash((name.lower(), round(el_lat, 4), round(el_lng, 4))))
+        ext_id = f"geoapify_{osm_id}"
+
+        cards.append(
+            VaidyaCard(
+                id=ext_id,
+                external_id=ext_id,
+                name=name[:150],
+                facility_type=facility_type,
+                qualifications=["OpenStreetMap Live Listing"],
+                specializations=specializations,
+                languages=["Hindi", "English"],
+                address=VaidyaAddress(line1=line1, city=city, state=state, pincode=pincode),
+                location=GeoPoint(type="Point", coordinates=[round(el_lng, 6), round(el_lat, 6)]),
+                contact=VaidyaContact(
+                    phone=str(phone).strip() if phone and str(phone).strip() else None,
+                    website=str(website).strip() if website and str(website).strip() else None,
+                    timings=str(timings).strip() if timings and str(timings).strip() else None,
+                ),
+                teleconsultation_available=False,
+                consultation_fee_inr=None,
+                verified=True,
+                distance_km=_haversine_km(ref_lat, ref_lng, el_lat, el_lng),
+                source="openstreetmap_live",
+                attribution="© OpenStreetMap contributors (ODbL)",
+                schema_version=1,
+                metadata={"engine": "geoapify"},
+            )
+        )
+    return cards
+
+
+# ---------------------------------------------------------------------------
 # ENGINE 1: PHOTON (Fast OpenSearch-backed live OpenStreetMap place search)
 # ---------------------------------------------------------------------------
 def _parse_photon_feature(
@@ -672,7 +789,6 @@ async def _query_photon_live(
 ) -> list[VaidyaCard]:
     """Queries Photon (OpenSearch over live OSM data) inside the city bbox (~300ms)."""
     south, west, north, east = bbox
-    # Photon bbox order is minLon,minLat,maxLon,maxLat
     bbox_param = f"{west},{south},{east},{north}"
     center_lat = round((south + north) / 2.0, 5)
     center_lng = round((west + east) / 2.0, 5)
@@ -699,7 +815,7 @@ async def _query_photon_live(
             pass
         return []
 
-    async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
+    async with httpx.AsyncClient(timeout=timeout_s, headers=headers, follow_redirects=True) as client:
         batches = await asyncio.gather(*(_fetch_term(client, q) for q in queries))
 
     cards: list[VaidyaCard] = []
@@ -811,7 +927,7 @@ def _parse_osm_element(
 async def _fetch_single_overpass(endpoint: str, ql: str, timeout_s: float) -> list[dict] | None:
     headers = {"User-Agent": USER_AGENT}
     try:
-        async with httpx.AsyncClient(timeout=timeout_s, headers=headers) as client:
+        async with httpx.AsyncClient(timeout=timeout_s, headers=headers, follow_redirects=True) as client:
             resp = await client.post(endpoint, data={"data": ql})
             if resp.status_code == 200:
                 data = resp.json()
@@ -827,23 +943,26 @@ async def _fetch_single_overpass(endpoint: str, ql: str, timeout_s: float) -> li
 
 
 async def _run_overpass_ql(ql: str, timeout_s: float = 8.5) -> list[dict]:
-    if timeout_s <= 0.5:
+    """Hedged Overpass call across all configured mirrors."""
+    if timeout_s <= 0.5 or not OVERPASS_ENDPOINTS:
         return []
 
+    deadline = time.monotonic() + timeout_s
     primary_task = asyncio.create_task(_fetch_single_overpass(OVERPASS_ENDPOINTS[0], ql, timeout_s))
-    done, _ = await asyncio.wait({primary_task}, timeout=min(2.2, timeout_s))
+    done, _ = await asyncio.wait({primary_task}, timeout=min(2.0, timeout_s))
 
+    pending: set[asyncio.Task] = set()
     if primary_task in done:
         res = primary_task.result()
         if res is not None:
             return res
-        rem = max(0.5, timeout_s - 0.5)
-        backup_res = await _fetch_single_overpass(OVERPASS_ENDPOINTS[1], ql, rem)
-        return backup_res or []
+    else:
+        pending.add(primary_task)
 
-    backup_task = asyncio.create_task(_fetch_single_overpass(OVERPASS_ENDPOINTS[1], ql, timeout_s))
-    pending = {primary_task, backup_task}
-    deadline = time.monotonic() + timeout_s
+    # Primary failed fast or is slow -> race all remaining backup mirrors in parallel
+    rem_for_backups = max(0.5, deadline - time.monotonic())
+    for endpoint in OVERPASS_ENDPOINTS[1:]:
+        pending.add(asyncio.create_task(_fetch_single_overpass(endpoint, ql, rem_for_backups)))
 
     while pending:
         remaining = max(0.1, deadline - time.monotonic())
@@ -906,24 +1025,25 @@ async def _query_overpass_live(
     return cards
 
 
-def _merge_and_dedupe_cards(primary_cards: list[VaidyaCard], secondary_cards: list[VaidyaCard]) -> list[VaidyaCard]:
-    """Merges Overpass (richer contact tags) + Photon (fast/cloud-proof) without duplicates."""
+def _merge_and_dedupe_cards(*card_groups: list[VaidyaCard]) -> list[VaidyaCard]:
+    """Merges live provider feeds without duplicates (earlier groups take priority for richer tags)."""
     merged: list[VaidyaCard] = []
     seen_ids: set[str] = set()
     seen_keys: set[str] = set()
 
-    for card in (*primary_cards, *secondary_cards):
-        if card.external_id in seen_ids:
-            continue
-        dedupe_key = (
-            f"{re.sub(r'[^a-z0-9]+', '', card.name.lower())[:28]}:"
-            f"{round(card.location.coordinates[1], 3)}:{round(card.location.coordinates[0], 3)}"
-        )
-        if dedupe_key in seen_keys:
-            continue
-        seen_ids.add(card.external_id)
-        seen_keys.add(dedupe_key)
-        merged.append(card)
+    for group in card_groups:
+        for card in group:
+            if card.external_id in seen_ids:
+                continue
+            dedupe_key = (
+                f"{re.sub(r'[^a-z0-9]+', '', card.name.lower())[:28]}:"
+                f"{round(card.location.coordinates[1], 3)}:{round(card.location.coordinates[0], 3)}"
+            )
+            if dedupe_key in seen_keys:
+                continue
+            seen_ids.add(card.external_id)
+            seen_keys.add(dedupe_key)
+            merged.append(card)
 
     merged.sort(key=lambda c: c.distance_km if c.distance_km is not None else 9999.0)
     return merged
@@ -937,15 +1057,24 @@ async def _query_live_osm_combined(
     state_hint: str | None = None,
     deadline: float | None = None,
 ) -> list[VaidyaCard]:
-    """Runs Photon (fast OpenSearch) and Overpass in parallel and merges both live feeds."""
+    """Runs Geoapify (if key configured), Overpass, and Photon in parallel and merges results."""
     rem = 9.0 if deadline is None else max(0.0, deadline - time.monotonic())
     if rem < 1.5:
         return []
 
+    geoapify_timeout = min(5.0, rem)
     photon_timeout = min(5.0, rem)
     overpass_timeout = min(8.0, rem)
 
-    overpass_cards, photon_cards = await asyncio.gather(
+    geoapify_cards, overpass_cards, photon_cards = await asyncio.gather(
+        _query_geoapify_live(
+            bbox=bbox,
+            ref_lat=ref_lat,
+            ref_lng=ref_lng,
+            city_hint=city_hint,
+            state_hint=state_hint,
+            timeout_s=geoapify_timeout,
+        ),
         _query_overpass_live(
             bbox=bbox,
             ref_lat=ref_lat,
@@ -963,7 +1092,7 @@ async def _query_live_osm_combined(
             timeout_s=photon_timeout,
         ),
     )
-    return _merge_and_dedupe_cards(overpass_cards, photon_cards)
+    return _merge_and_dedupe_cards(overpass_cards, geoapify_cards, photon_cards)
 
 
 async def _fetch_verified_self_registered_in_bbox(
@@ -1066,7 +1195,7 @@ async def search_vaidyas_live(
         final_center = cached_bundle.get("final_center") or final_center
         mode = cached_bundle.get("mode") or mode
     else:
-        # Stage 1: Exact city / GPS bounding box (~30 km across) — Photon + Overpass + DB in parallel
+        # Stage 1: Exact city / GPS bounding box (~30 km across) — Live OSM + DB in parallel
         live_osm_cards, self_reg_cards = await asyncio.gather(
             _query_live_osm_combined(
                 bbox=bbox,
