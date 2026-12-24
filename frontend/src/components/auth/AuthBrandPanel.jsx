@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScanLine, Leaf, Stethoscope } from 'lucide-react';
 import StarFieldCanvas from '../three/StarFieldCanvas';
+import BrandLogo from '../ui/BrandLogo';
 
 const FEATURE_HIGHLIGHTS = [
   {
@@ -129,15 +130,8 @@ export default function AuthBrandPanel() {
       <div className="relative z-10 w-full max-w-[490px] flex flex-col gap-12">
         {/* Centered Welcome Header */}
         <header className="flex flex-col items-center text-center gap-3">
-          <div className="auth-panel-head inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[#F3F6F3]/12 border border-[#F3F6F3]/20 text-[#FBF6D8] backdrop-blur-sm mb-1">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M12 6.5C9.2 9.5 9.2 14.5 12 17.5C14.8 14.5 14.8 9.5 12 6.5Z"
-                stroke="#6EE7B7"
-                strokeWidth="1.7"
-              />
-            </svg>
+          <div className="auth-panel-head inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#F3F6F3]/12 border border-[#F3F6F3]/20 backdrop-blur-sm p-2.5 mb-1">
+            <BrandLogo variant="light" className="w-full h-full" alt="SeekAyurveda logo" />
           </div>
           <h2 className="auth-panel-head font-headline text-[28px] xl:text-[32px] leading-[1.15] tracking-[-0.015em] font-medium text-[#FBF6D8] flex flex-col items-center">
             <span>Welcome to</span>

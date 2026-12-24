@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { Sun, Moon, X, ArrowUpRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import BrandLogo from '../ui/BrandLogo';
 import StarFieldCanvas from '../three/StarFieldCanvas';
 
 const PRIMARY_LINKS = [
@@ -90,9 +91,14 @@ export default function SiteSidebar({ open, onClose }) {
             <Link
               to="/"
               onClick={onClose}
-              className="font-script font-normal text-[19px] leading-none pt-2 text-on-surface"
+              className="inline-flex items-center gap-2.5"
             >
-              Seek<span className="text-primary">Ayurveda</span>
+              <span className="w-8 h-8 rounded-xl bg-surface-subtle p-1 flex items-center justify-center shrink-0">
+                <BrandLogo variant="auto" className="w-full h-full" alt="SeekAyurveda logo" />
+              </span>
+              <span className="font-script font-normal text-[18px] leading-none inline-block translate-y-[0.37em] text-on-surface">
+                Seek<span className="text-primary">Ayurveda</span>
+              </span>
             </Link>
             <button
               type="button"

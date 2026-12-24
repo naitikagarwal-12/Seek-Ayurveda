@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import BrandLogo from '../ui/BrandLogo';
 import { useToast } from '../../context/ToastContext';
 
 const ADMIN_NAV = [
@@ -75,14 +76,11 @@ export default function AdminLayout() {
         <div className="h-16 px-4 flex items-center justify-between border-b border-white/10">
           {!collapsed && (
             <Link to="/admin" className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-lg bg-white/10 text-[#FBF6D8] flex items-center justify-center shrink-0">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
-                  <path d="M12 6.5C9.2 9.5 9.2 14.5 12 17.5C14.8 14.5 14.8 9.5 12 6.5Z" stroke="#6EE7B7" strokeWidth="1.75" />
-                </svg>
+              <span className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0 p-1">
+                <BrandLogo variant="light" className="w-full h-full" alt="SeekAyurveda logo" />
               </span>
-              <div className="min-w-0 leading-tight">
-                <span className="font-script font-normal text-[17px] leading-none pt-1.5 block truncate">
+              <div className="min-w-0 flex flex-col justify-center gap-0.5">
+                <span className="font-script font-normal text-[17px] leading-none inline-block translate-y-[0.37em] truncate">
                   Seek<span className="text-[#6EE7B7]">Ayurveda</span>
                 </span>
                 <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#B7CEC3]">

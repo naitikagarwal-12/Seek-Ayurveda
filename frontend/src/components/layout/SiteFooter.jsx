@@ -58,24 +58,16 @@ export default function SiteFooter() {
           {/* Brand Summary */}
           <div className="sm:col-span-2 lg:col-span-4 flex flex-col gap-4 pr-0 lg:pr-6">
             <Link to="/" className="inline-flex items-center gap-2.5 self-start">
-              <span
-                className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
-                  isDark
-                    ? 'bg-white/10 border-white/20 text-[#FBF6D8]'
-                    : 'bg-[#14533B] border-[#14533B] text-white'
-                }`}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.9" />
-                  <path
-                    d="M12 6.5C9.2 9.5 9.2 14.5 12 17.5C14.8 14.5 14.8 9.5 12 6.5Z"
-                    stroke={isDark ? '#6EE7B7' : '#D8F3DC'}
-                    strokeWidth="1.75"
-                  />
-                </svg>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center p-1 shrink-0 bg-[#14533B]/85 dark:bg-[#1A4D3E]/70 backdrop-blur-md border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_14px_-6px_rgba(14,38,29,0.45)]">
+                <img
+                  src="/logo-mint.png"
+                  alt="SeekAyurveda logo"
+                  draggable={false}
+                  className="w-full h-full object-contain select-none"
+                />
               </span>
               <span
-                className={`font-script font-normal text-[22px] leading-none pt-2 ${
+                className={`font-script font-normal text-[21px] leading-none inline-block translate-y-[0.37em] ${
                   isDark ? 'text-[#FBF6D8]' : 'text-[#12201B]'
                 }`}
               >

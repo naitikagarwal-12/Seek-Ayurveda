@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../ui/BrandLogo';
 
 /**
  * Global frosted loading overlay matching the BootLoader round ring animation.
@@ -59,15 +60,8 @@ export default function GlobalLoaderOverlay() {
               strokeDasharray="90 162"
             />
           </svg>
-          <span className="absolute w-7 h-7 rounded-lg bg-primary/12 text-primary flex items-center justify-center">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
-              <path
-                d="M12 6.5C9.2 9.5 9.2 14.5 12 17.5C14.8 14.5 14.8 9.5 12 6.5Z"
-                stroke="currentColor"
-                strokeWidth="1.75"
-              />
-            </svg>
+          <span className="absolute inset-0 m-auto w-11 h-11 p-1 flex items-center justify-center">
+            <BrandLogo variant="auto" className="w-full h-full" alt="SeekAyurveda logo" />
           </span>
         </div>
         <span className="font-mono text-[11.5px] tracking-[0.14em] uppercase text-on-surface-muted">
