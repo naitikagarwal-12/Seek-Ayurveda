@@ -60,7 +60,7 @@ Seek_Ayurveda/
 │   │   ├── utils/                 # Exceptions and text helpers
 │   │   └── main.py
 │   ├── data/                      # Seed datasets
-│   ├── scripts/                   # validate_data.py, seed_db.py, create_admin.py, etc.
+│   ├── scripts/                   # DB seed, validation, and maintenance scripts
 │   ├── tests/                     # Pytest suite
 │   ├── .env.example
 │   ├── render.yaml
@@ -174,11 +174,3 @@ All backend endpoints return:
 ```
 
 See [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) for endpoint details.
-
----
-
-## Deployment
-
-- **Frontend (Vercel):** Set Root Directory to `frontend`, Production Branch to `main`, and add the frontend + SMTP env vars above. `frontend/vercel.json` handles SPA rewrites while keeping `/api/*` routed to serverless functions, and sets `Cross-Origin-Opener-Policy: same-origin-allow-popups` for Google OAuth popups.
-- **Backend (Render):** Uses `backend/render.yaml`. Set `FRONTEND_URL` to your deployed frontend origin(s) for CORS, and configure `GOOGLE_CLIENT_ID` to match `VITE_GOOGLE_CLIENT_ID`. `REDIS_URL` is optional and falls back to MongoDB `api_cache`.
-- **Secrets:** All `.env` files are ignored via `.gitignore`. Do not commit credentials, SMTP app passwords, or API keys.
