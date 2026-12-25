@@ -430,22 +430,12 @@
   scrollbar-width: none;
 }
 
-/* Hide Botpress default floating bubble so only the custom AyurSaathi pill shows */
-html body #fab-root,
-html body .bpFab,
-html body .bpFabWrapper,
-html body .bpFabContainer,
-html body .bpFabIcon,
-html body .bpFabImage,
-html body iframe.bpFab,
-html body iframe[name='fab'],
-html body .bp-widget-fab {
+/* Hide only the Botpress FAB button/icon without hiding the root webchat wrapper */
+.bpFabContainer,
+.bpFabIcon,
+.bpFabImage {
   display: none !important;
-  visibility: hidden !important;
-  opacity: 0 !important;
   pointer-events: none !important;
-  width: 0 !important;
-  height: 0 !important;
 }
 
 /* Position the opened Botpress chat cleanly above the custom AyurSaathi button */

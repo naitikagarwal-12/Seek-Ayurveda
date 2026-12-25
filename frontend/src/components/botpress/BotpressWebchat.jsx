@@ -4,26 +4,11 @@ import { Bot, Sparkles, ExternalLink, AlertCircle } from 'lucide-react';
 const BOTPRESS_SCRIPT_URL = import.meta.env.VITE_BOTPRESS_SCRIPT_URL || '';
 const BOTPRESS_CONFIG_URL = import.meta.env.VITE_BOTPRESS_CONFIG_URL || '';
 
-const FAB_SELECTOR =
-  '#fab-root, .bpFab, .bpFabWrapper, .bpFabContainer, .bpFabIcon, .bpFabImage, iframe.bpFab, iframe[name="fab"], .bp-widget-fab';
-
-const SHADOW_HIDE_CSS = `
-  .bpFab, .bpFabWrapper, .bpFabContainer, .bpFabIcon, .bpFabImage {
-    display: none !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    width: 0 !important;
-    height: 0 !important;
-  }
-`;
-
 let loadPromise = null;
 let initialized = false;
 let pendingOpen = false;
 let latestPayload = null;
 let listenersAttached = false;
-let fabObserverAttached = false;
 
 const openStateListeners = new Set();
 
@@ -35,61 +20,6 @@ function notifyOpenState(isOpen) {
       // ignore subscriber errors
     }
   });
-}
-
-function hideElementSafely(el) {
-  if (!el || el.nodeType !== 1) return;
-  // Never hide the actual chat window
-  if (el.classList?.contains('bpWebchat') || el.closest?.('.bpWebchat')) return;
-  el.style.setProperty('display', 'none', 'important');
-  el.style.setProperty('visibility', 'hidden', 'important');
-  el.style.setProperty('pointer-events', 'none', 'important');
-  el.style.setProperty('width', '0px', 'important');
-  el.style.setProperty('height', '0px', 'important');
-}
-
-function suppressBotpressFab() {
-  if (typeof document === 'undefined') return;
-
-  // 1. Hide any FAB elements mounted in the light DOM
-  document.querySelectorAll(FAB_SELECTOR).forEach((el) => {
-    hideElementSafely(el);
-    if (el.classList?.contains('bpFabIcon')) {
-      const parentFab = el.closest?.('.bpFabWrapper, .bpFabContainer, .bpFab, button');
-      if (parentFab) hideElementSafely(parentFab);
-    }
-  });
-
-  // 2. If Botpress uses an open Shadow Root, inject hide rules inside it
-  Array.from(document.body?.children || []).forEach((node) => {
-    if (!node.shadowRoot) return;
-    const tagHint = `${node.id || ''} ${node.className || ''} ${node.tagName || ''}`.toLowerCase();
-    if (!tagHint.includes('bp') && !tagHint.includes('botpress') && !tagHint.includes('fab')) {
-      return;
-    }
-    if (!node.shadowRoot.querySelector('style[data-sa-hide-bp-fab]')) {
-      const style = document.createElement('style');
-      style.setAttribute('data-sa-hide-bp-fab', 'true');
-      style.textContent = SHADOW_HIDE_CSS;
-      node.shadowRoot.appendChild(style);
-    }
-    node.shadowRoot.querySelectorAll(FAB_SELECTOR).forEach(hideElementSafely);
-  });
-}
-
-function startFabSuppressionWatcher() {
-  if (fabObserverAttached || typeof document === 'undefined' || !document.body) return;
-  fabObserverAttached = true;
-
-  suppressBotpressFab();
-
-  const observer = new MutationObserver(() => {
-    suppressBotpressFab();
-  });
-  observer.observe(document.body, { childList: true, subtree: false });
-
-  // Catch delayed async mounts from Botpress inject.js
-  [150, 600, 1500, 3000].forEach((ms) => setTimeout(suppressBotpressFab, ms));
 }
 
 function buildContextPayload(userContext) {
@@ -132,7 +62,6 @@ function pushPayloadToBotpress(payload) {
 }
 
 function attachBotpressLifecycleListeners() {
-  startFabSuppressionWatcher();
   if (listenersAttached || !window.botpress?.on) return;
   listenersAttached = true;
 
@@ -142,7 +71,6 @@ function attachBotpressLifecycleListeners() {
 
   window.botpress.on('webchat:initialized', () => {
     initialized = true;
-    suppressBotpressFab();
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
     }
@@ -158,7 +86,6 @@ function attachBotpressLifecycleListeners() {
 
   window.botpress.on('webchat:ready', () => {
     initialized = true;
-    suppressBotpressFab();
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
     }
@@ -166,7 +93,6 @@ function attachBotpressLifecycleListeners() {
 
   window.botpress.on('webchat:opened', () => {
     initialized = true;
-    suppressBotpressFab();
     notifyOpenState(true);
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
@@ -174,7 +100,6 @@ function attachBotpressLifecycleListeners() {
   });
 
   window.botpress.on('webchat:closed', () => {
-    suppressBotpressFab();
     notifyOpenState(false);
   });
 }
@@ -234,7 +159,6 @@ export function isBotpressConfigured() {
 }
 
 export function loadBotpressScripts() {
-  startFabSuppressionWatcher();
   if (!BOTPRESS_SCRIPT_URL) {
     return Promise.resolve(false);
   }
@@ -253,7 +177,6 @@ export function loadBotpressScripts() {
     if (!ready) {
       loadPromise = null;
     }
-    suppressBotpressFab();
     return ready;
   })().catch((err) => {
     loadPromise = null;
@@ -272,7 +195,6 @@ export function injectBotpressContext(userContext) {
 
 export function openBotpressChat() {
   attachBotpressLifecycleListeners();
-  suppressBotpressFab();
   if (window.botpress?.open) {
     if (!initialized && !document.querySelector('.bpWebchat')) {
       pendingOpen = true;
@@ -294,7 +216,6 @@ export function openBotpressChat() {
 
 export function closeBotpressChat() {
   pendingOpen = false;
-  suppressBotpressFab();
   if (window.botpress?.close) {
     window.botpress.close();
     return true;
@@ -314,10 +235,6 @@ export function subscribeBotpressOpenState(callback) {
   };
 }
 
-/**
- * Botpress Webchat container used on the dedicated /ayursaathi page.
- * Shares the same singleton script loader and context injector as AyurSaathiDock.
- */
 export default function BotpressWebchat({ userContext = null, compact = false }) {
   const [scriptState, setScriptState] = useState(
     BOTPRESS_SCRIPT_URL ? 'loading' : 'unconfigured'
