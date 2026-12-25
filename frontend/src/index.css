@@ -430,6 +430,40 @@
   scrollbar-width: none;
 }
 
+/* Hide Botpress default floating bubble so only the custom AyurSaathi pill shows */
+body .bpFab,
+body .bpFabWrapper,
+body .bpFabContainer,
+body iframe.bpFab,
+body iframe[name='fab'],
+body .bp-widget-fab {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Position the opened Botpress chat cleanly above the custom AyurSaathi button */
+body .bpWebchat {
+  bottom: 84px !important;
+  right: 20px !important;
+  z-index: 65 !important;
+  max-height: calc(100dvh - 104px) !important;
+}
+
+@media (max-width: 639px) {
+  body .bpWebchat {
+    right: 12px !important;
+    left: 12px !important;
+    bottom: 76px !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 96px) !important;
+  }
+}
+
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after,

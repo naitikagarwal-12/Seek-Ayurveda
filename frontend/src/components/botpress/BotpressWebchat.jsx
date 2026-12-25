@@ -4,94 +4,279 @@ import { Bot, Sparkles, ExternalLink, AlertCircle } from 'lucide-react';
 const BOTPRESS_SCRIPT_URL = import.meta.env.VITE_BOTPRESS_SCRIPT_URL || '';
 const BOTPRESS_CONFIG_URL = import.meta.env.VITE_BOTPRESS_CONFIG_URL || '';
 
+let loadPromise = null;
+let initialized = false;
+let pendingOpen = false;
+let latestPayload = null;
+let listenersAttached = false;
+
+const openStateListeners = new Set();
+
+function notifyOpenState(isOpen) {
+  openStateListeners.forEach((cb) => {
+    try {
+      cb(isOpen);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+function buildContextPayload(userContext) {
+  if (!userContext) return null;
+  return {
+    dosha: userContext.dosha || userContext.dosha_profile?.primary || 'unassessed',
+    secondary_dosha: userContext.dosha_profile?.secondary || '',
+    allergies: (userContext.allergies || userContext.health_profile?.allergies || []).join(', '),
+    dietary_preference:
+      userContext.dietary_preference || userContext.health_profile?.dietary_preference || '',
+    is_pregnant: String(
+      Boolean(userContext.is_pregnant ?? userContext.health_profile?.is_pregnant)
+    ),
+    recent_scan_summary:
+      userContext.recent_scan_summary ||
+      (Array.isArray(userContext.recent_scans)
+        ? userContext.recent_scans
+            .slice(0, 3)
+            .map((s) => `${s.product_name || 'Product'} (${s.safety_score ?? '?'}/100)`)
+            .join('; ')
+        : ''),
+  };
+}
+
+function pushPayloadToBotpress(payload) {
+  if (!payload) return false;
+  try {
+    if (window.botpress?.updateUser) {
+      window.botpress.updateUser({ data: payload });
+      return true;
+    }
+    if (window.botpressWebChat?.sendEvent) {
+      window.botpressWebChat.sendEvent({ type: 'trigger', payload });
+      return true;
+    }
+  } catch {
+    // ignore while Botpress finishes initializing
+  }
+  return false;
+}
+
+function attachBotpressLifecycleListeners() {
+  if (listenersAttached || !window.botpress?.on) return;
+  listenersAttached = true;
+
+  // If the webchat DOM already exists, initialization already completed
+  if (document.querySelector('.bpWebchat')) {
+    initialized = true;
+  }
+
+  window.botpress.on('webchat:initialized', () => {
+    initialized = true;
+    if (latestPayload) {
+      pushPayloadToBotpress(latestPayload);
+    }
+    if (pendingOpen) {
+      pendingOpen = false;
+      try {
+        window.botpress.open?.();
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  window.botpress.on('webchat:ready', () => {
+    initialized = true;
+    if (latestPayload) {
+      pushPayloadToBotpress(latestPayload);
+    }
+  });
+
+  window.botpress.on('webchat:opened', () => {
+    initialized = true;
+    notifyOpenState(true);
+    if (latestPayload) {
+      pushPayloadToBotpress(latestPayload);
+    }
+  });
+
+  window.botpress.on('webchat:closed', () => {
+    notifyOpenState(false);
+  });
+}
+
+function appendScriptOnce(src, { async = false, defer = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      if (existing.dataset.loaded === 'true') {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), {
+        once: true,
+      });
+      // Fallback if script was already loaded before this listener attached
+      if (window.botpress || window.botpressWebChat) {
+        resolve();
+      }
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = async;
+    script.defer = defer;
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve();
+    };
+    script.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.body.appendChild(script);
+  });
+}
+
+function waitForBotpressGlobal(timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const check = () => {
+      if (window.botpress?.open || window.botpressWebChat?.sendEvent) {
+        attachBotpressLifecycleListeners();
+        resolve(true);
+        return;
+      }
+      if (Date.now() - started >= timeoutMs) {
+        resolve(false);
+        return;
+      }
+      setTimeout(check, 60);
+    };
+    check();
+  });
+}
+
+export function isBotpressConfigured() {
+  return Boolean(BOTPRESS_SCRIPT_URL);
+}
+
+export function loadBotpressScripts() {
+  if (!BOTPRESS_SCRIPT_URL) {
+    return Promise.resolve(false);
+  }
+  if (window.botpress?.open || window.botpressWebChat?.sendEvent) {
+    attachBotpressLifecycleListeners();
+    return Promise.resolve(true);
+  }
+  if (loadPromise) return loadPromise;
+
+  loadPromise = (async () => {
+    await appendScriptOnce(BOTPRESS_SCRIPT_URL, { async: true });
+    if (BOTPRESS_CONFIG_URL) {
+      await appendScriptOnce(BOTPRESS_CONFIG_URL, { defer: true });
+    }
+    const ready = await waitForBotpressGlobal(5000);
+    if (!ready) {
+      loadPromise = null;
+    }
+    return ready;
+  })().catch((err) => {
+    loadPromise = null;
+    throw err;
+  });
+
+  return loadPromise;
+}
+
+export function injectBotpressContext(userContext) {
+  const payload = buildContextPayload(userContext);
+  if (!payload) return false;
+  latestPayload = payload;
+  return pushPayloadToBotpress(payload);
+}
+
+export function openBotpressChat() {
+  attachBotpressLifecycleListeners();
+  if (window.botpress?.open) {
+    if (!initialized && !document.querySelector('.bpWebchat')) {
+      pendingOpen = true;
+    }
+    try {
+      window.botpress.open();
+    } catch {
+      pendingOpen = true;
+    }
+    return true;
+  }
+  if (window.botpressWebChat?.sendEvent) {
+    window.botpressWebChat.sendEvent({ type: 'show' });
+    notifyOpenState(true);
+    return true;
+  }
+  return false;
+}
+
+export function closeBotpressChat() {
+  pendingOpen = false;
+  if (window.botpress?.close) {
+    window.botpress.close();
+    return true;
+  }
+  if (window.botpressWebChat?.sendEvent) {
+    window.botpressWebChat.sendEvent({ type: 'hide' });
+    notifyOpenState(false);
+    return true;
+  }
+  return false;
+}
+
+export function subscribeBotpressOpenState(callback) {
+  openStateListeners.add(callback);
+  return () => {
+    openStateListeners.delete(callback);
+  };
+}
+
 /**
- * Botpress Webchat container with dynamic user-context injection.
- * Loads Botpress scripts cleanly only when VITE_BOTPRESS_SCRIPT_URL is configured.
- * Injects the user's live Dosha, allergies, and recent scan summary fetched from
- * GET /api/v1/ayursaathi/context into the Botpress session.
+ * Botpress Webchat container used on the dedicated /ayursaathi page.
+ * Shares the same singleton script loader and context injector as AyurSaathiDock.
  */
 export default function BotpressWebchat({ userContext = null, compact = false }) {
-  const [scriptState, setScriptState] = useState(BOTPRESS_SCRIPT_URL ? 'loading' : 'unconfigured');
+  const [scriptState, setScriptState] = useState(
+    BOTPRESS_SCRIPT_URL ? 'loading' : 'unconfigured'
+  );
   const [contextInjected, setContextInjected] = useState(false);
 
-  // Load Botpress inject script dynamically
   useEffect(() => {
     if (!BOTPRESS_SCRIPT_URL) {
       setScriptState('unconfigured');
       return undefined;
     }
 
-    const existing = document.querySelector(`script[src="${BOTPRESS_SCRIPT_URL}"]`);
-    if (existing) {
-      setScriptState('ready');
-      return undefined;
-    }
+    let cancelled = false;
+    loadBotpressScripts()
+      .then((ready) => {
+        if (!cancelled) {
+          setScriptState(ready ? 'ready' : 'error');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setScriptState('error');
+        }
+      });
 
-    const script = document.createElement('script');
-    script.src = BOTPRESS_SCRIPT_URL;
-    script.async = true;
-    script.onload = () => {
-      if (BOTPRESS_CONFIG_URL && !document.querySelector(`script[src="${BOTPRESS_CONFIG_URL}"]`)) {
-        const cfg = document.createElement('script');
-        cfg.src = BOTPRESS_CONFIG_URL;
-        cfg.defer = true;
-        cfg.onload = () => setScriptState('ready');
-        cfg.onerror = () => setScriptState('error');
-        document.body.appendChild(cfg);
-      } else {
-        setScriptState('ready');
-      }
+    return () => {
+      cancelled = true;
     };
-    script.onerror = () => setScriptState('error');
-    document.body.appendChild(script);
-
-    return undefined;
   }, []);
 
-  // Inject dynamic user context into Botpress whenever ready or context changes
   useEffect(() => {
     if (scriptState !== 'ready' || !userContext) return;
-
-    const payload = {
-      dosha: userContext.dosha || userContext.dosha_profile?.primary || 'unassessed',
-      secondary_dosha: userContext.dosha_profile?.secondary || '',
-      allergies: (userContext.allergies || userContext.health_profile?.allergies || []).join(', '),
-      dietary_preference:
-        userContext.dietary_preference || userContext.health_profile?.dietary_preference || '',
-      is_pregnant: String(
-        Boolean(userContext.is_pregnant ?? userContext.health_profile?.is_pregnant)
-      ),
-      recent_scan_summary:
-        userContext.recent_scan_summary ||
-        (Array.isArray(userContext.recent_scans)
-          ? userContext.recent_scans
-              .slice(0, 3)
-              .map((s) => `${s.product_name || 'Product'} (${s.safety_score ?? '?'}/100)`)
-              .join('; ')
-          : ''),
-    };
-
-    try {
-      // Botpress Webchat v2+ API
-      if (window.botpress?.updateUser) {
-        window.botpress.updateUser({ data: payload });
-        setContextInjected(true);
-      } else if (window.botpressWebChat?.sendEvent) {
-        window.botpressWebChat.sendEvent({ type: 'trigger', payload });
-        setContextInjected(true);
-      }
-    } catch {
-      // ignore if widget is still initializing
+    if (injectBotpressContext(userContext)) {
+      setContextInjected(true);
     }
   }, [scriptState, userContext]);
-
-  const handleOpenWidget = () => {
-    if (window.botpress?.open) {
-      window.botpress.open();
-    } else if (window.botpressWebChat?.sendEvent) {
-      window.botpressWebChat.sendEvent({ type: 'show' });
-    }
-  };
 
   if (scriptState === 'unconfigured') {
     return (
@@ -106,9 +291,12 @@ export default function BotpressWebchat({ userContext = null, compact = false })
         <div className="flex flex-col gap-1 max-w-sm">
           <p className="font-title text-title-md text-on-surface">Botpress Webchat Ready</p>
           <p className="font-body text-body-sm text-on-surface-muted">
-            Configure <code className="font-mono text-mono-sm text-primary">VITE_BOTPRESS_SCRIPT_URL</code>{' '}
-            and <code className="font-mono text-mono-sm text-primary">VITE_BOTPRESS_CONFIG_URL</code>{' '}
-            in <code className="font-mono text-mono-sm">.env</code> to mount the live AyurSaathi bot.
+            Configure{' '}
+            <code className="font-mono text-mono-sm text-primary">VITE_BOTPRESS_SCRIPT_URL</code>{' '}
+            and{' '}
+            <code className="font-mono text-mono-sm text-primary">VITE_BOTPRESS_CONFIG_URL</code>{' '}
+            in <code className="font-mono text-mono-sm">.env</code> to mount the live AyurSaathi
+            bot.
           </p>
         </div>
         {userContext && (
@@ -126,7 +314,8 @@ export default function BotpressWebchat({ userContext = null, compact = false })
       <div className="rounded-md border border-risk/30 bg-risk-tint text-risk p-4 flex items-start gap-2.5">
         <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
         <p className="font-body text-body-sm">
-          Unable to load the Botpress Webchat script. Verify your network connection and Botpress URLs.
+          Unable to load the Botpress Webchat script. Verify your network connection and Botpress
+          URLs.
         </p>
       </div>
     );
@@ -151,7 +340,7 @@ export default function BotpressWebchat({ userContext = null, compact = false })
         </p>
       </div>
       {scriptState === 'ready' && (
-        <button type="button" onClick={handleOpenWidget} className="btn-primary">
+        <button type="button" onClick={openBotpressChat} className="btn-primary">
           <span>Open Chat Widget</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </button>
