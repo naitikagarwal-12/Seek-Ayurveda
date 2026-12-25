@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Loader2, Sparkles, X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ayursaathiApi } from '../../api/endpoints';
 import {
@@ -8,8 +8,8 @@ import {
   injectBotpressContext,
   isBotpressConfigured,
   loadBotpressScripts,
-  openBotpressChat,
   subscribeBotpressOpenState,
+  toggleBotpressChat,
 } from '../botpress/BotpressWebchat';
 
 export default function AyurSaathiDock() {
@@ -18,7 +18,6 @@ export default function AyurSaathiDock() {
   const navigate = useNavigate();
 
   const [chatOpen, setChatOpen] = useState(false);
-  const [booting, setBooting] = useState(false);
   const contextRef = useRef(null);
 
   // Hide floating dock on the dedicated /ayursaathi page (which embeds the panel directly)
@@ -40,7 +39,7 @@ export default function AyurSaathiDock() {
     }
   }, [isAuthenticated]);
 
-  // Preload Botpress silently in the background so the very first click opens immediately
+  // Load Botpress v3.7 immediately so its native toggle mode binds to #ayursaathi-launcher
   useEffect(() => {
     if (!isBotpressConfigured()) return undefined;
 
@@ -55,7 +54,7 @@ export default function AyurSaathiDock() {
         }
       })
       .catch(() => {
-        // retry on click if background preload fails
+        // ignore preload failure
       });
 
     return unsubscribe;
@@ -66,79 +65,51 @@ export default function AyurSaathiDock() {
     syncUserContextSilently();
   }, [syncUserContextSilently]);
 
-  const handleToggleChat = useCallback(async () => {
-    if (!isBotpressConfigured()) {
-      navigate('/ayursaathi');
-      return;
-    }
-
-    if (chatOpen) {
-      closeBotpressChat();
-      setChatOpen(false);
-      return;
-    }
-
-    setBooting(true);
-    try {
-      const ready = await loadBotpressScripts();
-      if (!ready) {
-        navigate('/ayursaathi');
-        return;
-      }
-
-      if (contextRef.current) {
-        injectBotpressContext(contextRef.current);
-      } else if (isAuthenticated) {
-        // Refresh context in parallel without delaying chat opening
-        syncUserContextSilently();
-      }
-
-      openBotpressChat();
-    } catch {
-      navigate('/ayursaathi');
-    } finally {
-      setBooting(false);
-    }
-  }, [chatOpen, isAuthenticated, navigate, syncUserContextSilently]);
-
-  // Keyboard shortcuts: Cmd+K / Ctrl+K toggles chat directly, Escape closes it
+  // Keyboard shortcuts: Cmd+K / Ctrl+K toggles chat, Escape closes it
   useEffect(() => {
     if (hiddenOnPage) return undefined;
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        handleToggleChat();
+        if (!isBotpressConfigured()) {
+          navigate('/ayursaathi');
+          return;
+        }
+        toggleBotpressChat();
       } else if (e.key === 'Escape' && chatOpen) {
         closeBotpressChat();
-        setChatOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hiddenOnPage, chatOpen, handleToggleChat]);
+  }, [hiddenOnPage, chatOpen, navigate]);
+
+  // Notice: when Botpress is configured, do NOT call open()/toggle() here.
+  // Botpress v3.7's native Custom Element launcher binds its own click -> toggle() handler to #ayursaathi-launcher.
+  const handleLauncherClick = () => {
+    if (!isBotpressConfigured()) {
+      navigate('/ayursaathi');
+    } else if (isAuthenticated && !contextRef.current) {
+      syncUserContextSilently();
+    }
+  };
 
   if (hiddenOnPage) return null;
 
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[70] flex flex-col items-end">
-      {/* Dummy target so Botpress Custom Element launcher suppresses its default bubble */}
-      <div id="ayursaathi-botpress-trigger" className="hidden" aria-hidden="true" />
-
       {/* Minimal Glassmorphic AI Chatbot Trigger with travelling emerald-gold hover border beam */}
       <span className="fab-ayursaathi-wrap transition-transform duration-200 hover:-translate-y-0.5 hover:scale-[1.03]">
         <button
           id="ayursaathi-launcher"
           type="button"
-          onClick={handleToggleChat}
-          disabled={booting}
+          onClick={handleLauncherClick}
           aria-expanded={chatOpen}
           aria-label={chatOpen ? 'Close AyurSaathi AI' : 'Open AyurSaathi AI'}
           className="group fab-glass-ayursaathi rounded-full w-12 h-12 sm:w-auto sm:h-[52px] sm:px-5 inline-flex items-center justify-center gap-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           <span className="relative flex items-center justify-center">
-            {booting ? (
-              <Loader2 className="w-5 h-5 animate-spin" strokeWidth={1.9} />
-            ) : chatOpen ? (
+            {chatOpen ? (
               <X className="w-5 h-5" strokeWidth={1.9} />
             ) : (
               <Sparkles

@@ -5,8 +5,7 @@ const BOTPRESS_SCRIPT_URL = import.meta.env.VITE_BOTPRESS_SCRIPT_URL || '';
 const BOTPRESS_CONFIG_URL = import.meta.env.VITE_BOTPRESS_CONFIG_URL || '';
 
 let loadPromise = null;
-let initialized = false;
-let pendingOpen = false;
+let scriptsLoaded = false;
 let latestPayload = null;
 let listenersAttached = false;
 
@@ -65,34 +64,19 @@ function attachBotpressLifecycleListeners() {
   if (listenersAttached || !window.botpress?.on) return;
   listenersAttached = true;
 
-  if (document.querySelector('.bpWebchat')) {
-    initialized = true;
-  }
-
   window.botpress.on('webchat:initialized', () => {
-    initialized = true;
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
-    }
-    if (pendingOpen) {
-      pendingOpen = false;
-      try {
-        window.botpress.open?.();
-      } catch {
-        // ignore
-      }
     }
   });
 
   window.botpress.on('webchat:ready', () => {
-    initialized = true;
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
     }
   });
 
   window.botpress.on('webchat:opened', () => {
-    initialized = true;
     notifyOpenState(true);
     if (latestPayload) {
       pushPayloadToBotpress(latestPayload);
@@ -116,9 +100,6 @@ function appendScriptOnce(src, { async = false, defer = false } = {}) {
       existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), {
         once: true,
       });
-      if (window.botpress || window.botpressWebChat) {
-        resolve();
-      }
       return;
     }
 
@@ -135,25 +116,6 @@ function appendScriptOnce(src, { async = false, defer = false } = {}) {
   });
 }
 
-function waitForBotpressGlobal(timeoutMs = 5000) {
-  return new Promise((resolve) => {
-    const started = Date.now();
-    const check = () => {
-      if (window.botpress?.open || window.botpressWebChat?.sendEvent) {
-        attachBotpressLifecycleListeners();
-        resolve(true);
-        return;
-      }
-      if (Date.now() - started >= timeoutMs) {
-        resolve(false);
-        return;
-      }
-      setTimeout(check, 60);
-    };
-    check();
-  });
-}
-
 export function isBotpressConfigured() {
   return Boolean(BOTPRESS_SCRIPT_URL);
 }
@@ -162,7 +124,7 @@ export function loadBotpressScripts() {
   if (!BOTPRESS_SCRIPT_URL) {
     return Promise.resolve(false);
   }
-  if (window.botpress?.open || window.botpressWebChat?.sendEvent) {
+  if (scriptsLoaded && (window.botpress || window.botpressWebChat)) {
     attachBotpressLifecycleListeners();
     return Promise.resolve(true);
   }
@@ -170,14 +132,17 @@ export function loadBotpressScripts() {
 
   loadPromise = (async () => {
     await appendScriptOnce(BOTPRESS_SCRIPT_URL, { async: true });
+    // Attach listeners before the config script calls window.botpress.init(...)
+    attachBotpressLifecycleListeners();
     if (BOTPRESS_CONFIG_URL) {
       await appendScriptOnce(BOTPRESS_CONFIG_URL, { defer: true });
     }
-    const ready = await waitForBotpressGlobal(5000);
-    if (!ready) {
+    attachBotpressLifecycleListeners();
+    scriptsLoaded = Boolean(window.botpress || window.botpressWebChat);
+    if (!scriptsLoaded) {
       loadPromise = null;
     }
-    return ready;
+    return scriptsLoaded;
   })().catch((err) => {
     loadPromise = null;
     throw err;
@@ -193,29 +158,15 @@ export function injectBotpressContext(userContext) {
   return pushPayloadToBotpress(payload);
 }
 
-export function openBotpressChat() {
-  attachBotpressLifecycleListeners();
-  if (window.botpress?.open) {
-    if (!initialized && !document.querySelector('.bpWebchat')) {
-      pendingOpen = true;
-    }
-    try {
-      window.botpress.open();
-    } catch {
-      pendingOpen = true;
-    }
-    return true;
-  }
-  if (window.botpressWebChat?.sendEvent) {
-    window.botpressWebChat.sendEvent({ type: 'show' });
-    notifyOpenState(true);
+export function toggleBotpressChat() {
+  if (window.botpress?.toggle) {
+    window.botpress.toggle();
     return true;
   }
   return false;
 }
 
 export function closeBotpressChat() {
-  pendingOpen = false;
   if (window.botpress?.close) {
     window.botpress.close();
     return true;
@@ -334,7 +285,7 @@ export default function BotpressWebchat({ userContext = null, compact = false })
         </p>
       </div>
       {scriptState === 'ready' && (
-        <button type="button" onClick={openBotpressChat} className="btn-primary">
+        <button id="ayursaathi-launcher" type="button" className="btn-primary">
           <span>Open Chat Widget</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </button>

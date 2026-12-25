@@ -430,33 +430,6 @@
   scrollbar-width: none;
 }
 
-/* Hide only the Botpress FAB button/icon without hiding the root webchat wrapper */
-.bpFabContainer,
-.bpFabIcon,
-.bpFabImage {
-  display: none !important;
-  pointer-events: none !important;
-}
-
-/* Position the opened Botpress chat cleanly above the custom AyurSaathi button */
-body .bpWebchat {
-  bottom: 84px !important;
-  right: 20px !important;
-  z-index: 65 !important;
-  max-height: calc(100dvh - 104px) !important;
-}
-
-@media (max-width: 639px) {
-  body .bpWebchat {
-    right: 12px !important;
-    left: 12px !important;
-    bottom: 76px !important;
-    width: auto !important;
-    max-width: calc(100vw - 24px) !important;
-    max-height: calc(100dvh - 96px) !important;
-  }
-}
-
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after,
