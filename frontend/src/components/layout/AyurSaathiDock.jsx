@@ -121,6 +121,9 @@ export default function AyurSaathiDock() {
 
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[70] flex flex-col items-end">
+      {/* Dummy target so Botpress Custom Element launcher suppresses its default bubble */}
+      <div id="ayursaathi-botpress-trigger" className="hidden" aria-hidden="true" />
+
       {/* Minimal Glassmorphic AI Chatbot Trigger with travelling emerald-gold hover border beam */}
       <span className="fab-ayursaathi-wrap transition-transform duration-200 hover:-translate-y-0.5 hover:scale-[1.03]">
         <button
