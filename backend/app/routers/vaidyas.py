@@ -44,6 +44,7 @@ async def get_nearby_vaidyas(
         city=city,
         pincode=pincode,
         specialization=specialization,
+        radius_km=radius_km,
         teleconsult_only=teleconsult_only,
         page=page,
         limit=limit,
